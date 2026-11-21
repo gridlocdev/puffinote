@@ -27,6 +27,22 @@ test.describe('Formatting as you type', () => {
     await expect(editor(page)).toBeFocused();
   });
 
+  test('a number typed above a numbered list joins it and the list renumbers', async ({ page }) => {
+    await page.getByRole('main').getByText('made up').click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('new');
+    await page.keyboard.press('Shift+Enter');
+    await page.keyboard.type('1. one');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('two');
+    await page.getByRole('main').getByText('new', { exact: true }).click();
+    await page.keyboard.press('Home');
+    await page.keyboard.type('1. ');
+    await letAutosave(page);
+    await expect.poll(() => readData('Welcome.md')).toContain('\n1. new\n2. one\n3. two\n');
+  });
+
   test('⌘Z in a dialog’s empty box leaves the note behind it alone', async ({ page }) => {
     await page.keyboard.type('x');
     await runCommand(page, 'New Folder…');
@@ -54,6 +70,16 @@ test.describe('Tasks with three states', () => {
     await expect
       .poll(() => readData('Welcome.md'))
       .toContain('- [/] Sort the receipts\n- [x] Water the ferns\n- [x] Call the plumber\n');
+  });
+
+  test('⌥⌘L steps every selected task, not just the first', async ({ page }) => {
+    await page.getByRole('main').getByText('Water the ferns').click();
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Alt+ControlOrMeta+KeyL');
+    await letAutosave(page);
+    await expect
+      .poll(() => readData('Welcome.md'))
+      .toContain('- [/] Water the ferns\n- [/] Sort the receipts\n- [x] Call the plumber\n');
   });
 });
 

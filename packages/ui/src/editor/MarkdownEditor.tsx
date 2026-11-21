@@ -6,7 +6,14 @@ import type { JSX } from 'preact';
 import { CommandCatalog } from '../commands/command.ts';
 import { isMac } from '../commands/shortcut.ts';
 import { selectionHtml, showsPictures } from './copy.ts';
-import { pasteText, setTaskStateEdit, withTaskSort, typeCharEdit, withLineEnding } from './commands.ts';
+import {
+  orderedMarkerSpaceEdit,
+  pasteText,
+  setTaskStateEdit,
+  withTaskSort,
+  typeCharEdit,
+  withLineEnding,
+} from './commands.ts';
 import { markdownCommandSpecs } from './editorCommands.ts';
 import type { EditorState } from './editorState.ts';
 import {
@@ -658,7 +665,11 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     goalX.current = null;
     revealCaret.current = true;
     if ([...text].length === 1) {
-      const edit = typeCharEdit(doc, sel, text);
+      const edit =
+        typeCharEdit(doc, sel, text) ??
+        (text === ' ' && state.mode.peek() !== 'raw' && state.contextAt(sel.caret) === 'text'
+          ? orderedMarkerSpaceEdit(doc, sel)
+          : null);
       if (edit) {
         state.applyTyping(edit);
         return;

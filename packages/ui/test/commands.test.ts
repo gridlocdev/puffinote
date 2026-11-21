@@ -17,6 +17,9 @@ import {
   indentEdit,
   joinLinesDeleteEdit,
   linkEdit,
+  listEdit,
+  nextTaskStatusEdit,
+  orderedMarkerSpaceEdit,
   pasteText,
   softBreakEdit,
   moveItemsToEdgeEdit,
@@ -330,6 +333,40 @@ describe('tasks', () => {
       '- [/] a\n- [ ] b|',
     );
     expect(run('plain|', (d, s) => setTaskStateEdit(d, s, 0, 'done'))).toBe('(none)');
+  });
+
+  it('steps the status of every selected task, all to the one after the first', () => {
+    expect(run('- [ ] a|', nextTaskStatusEdit)).toBe('- [/] a|');
+    expect(run('- [/] a|', nextTaskStatusEdit)).toBe('- [x] a|');
+    expect(run('- [x] a|', nextTaskStatusEdit)).toBe('- [ ] a|');
+    expect(run('- [ ] ‹a\n- [ ] b\n- [ ] c›', nextTaskStatusEdit)).toBe('- [/] ‹a\n- [/] b\n- [/] c›');
+    expect(run('- [ ] ‹a\n- [x] b\nplain\n- [/] c›', nextTaskStatusEdit)).toBe(
+      '- [/] ‹a\n- [/] b\nplain\n- [/] c›',
+    );
+    expect(run('‹plain\n- [x] a›', nextTaskStatusEdit)).toBe('‹plain\n- [ ] a›');
+    expect(run('‹plain›', nextTaskStatusEdit)).toBe('(none)');
+  });
+});
+
+describe('a new numbered item above a numbered list joins it (PRD §10.1)', () => {
+  const space = (marked: string) => run(marked, orderedMarkerSpaceEdit);
+
+  it('renumbers when typing the space of a marker', () => {
+    expect(space('1.|\n1. a\n2. b')).toBe('1. |\n2. a\n3. b');
+    expect(space('1.|new\n1. a\n2. b')).toBe('1. |new\n2. a\n3. b');
+    expect(space('1. a\n2. b\n1.|')).toBe('1. a\n2. b\n3. |');
+    expect(space('1. a\n2. b\n9.|')).toBe('1. a\n2. b\n3. |');
+  });
+
+  it('leaves other spaces to ordinary typing', () => {
+    expect(space('1.|')).toBe('(none)');
+    expect(space('a 1.|\n1. a')).toBe('(none)');
+    expect(space('1. a|\n1. b')).toBe('(none)');
+  });
+
+  it('renumbers when ⌘/ numbers the line above', () => {
+    expect(run('new|\n1. a\n2. b', (d, s) => listEdit(d, s, 'ordered'))).toBe('1. new|\n2. a\n3. b');
+    expect(run('‹x\ny›\n1. a', (d, s) => listEdit(d, s, 'ordered'))).toBe('1. ‹x\n2. y›\n3. a');
   });
 });
 

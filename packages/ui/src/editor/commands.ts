@@ -6,6 +6,7 @@ import {
   renumberOrderedList,
   stripDuplicateTaskMarker,
   taskMark,
+  taskStateOrder,
   toggledTaskState,
   type TaskState,
 } from '@puffinote/markdown';
@@ -487,6 +488,24 @@ function listStart(lines: readonly string[], line: number): number | null {
   return i;
 }
 
+/**
+ * A space typed right after a number and `.` or `)` at the start of a line (`1.|` + space) makes the line a
+ * numbered item. When it lands right above or below a numbered list it joins that list, and the list renumbers
+ * in the same step (PRD §10.1). Null anywhere else, so the space is typed as usual.
+ */
+export function orderedMarkerSpaceEdit(doc: TextDocument, sel: Selection): Edit | null {
+  if (!isCollapsed(sel)) return null;
+  const line = lineOf(doc, sel.caret);
+  const lineStart = doc.getLineStart(line);
+  const col = sel.caret - lineStart;
+  const text = doc.getLineText(line);
+  const p = parseLinePrefix(text.slice(0, col) + ' ' + text.slice(col));
+  if (p.list !== 'ordered' || p.afterMarker !== col + 1) return null;
+  const edit = replaceSelection(sel, ' ');
+  const renumbered = withRenumber(doc, edit, [line]);
+  return renumbered === edit ? null : renumbered;
+}
+
 // ----- Auto-pairing -----
 
 const closers: Record<string, string> = { '*': '*', _: '_', '`': '`', '[': ']', '(': ')' };
@@ -675,6 +694,27 @@ export function toggleTaskEdit(doc: TextDocument, sel: Selection): Edit | null {
     if (p.hasTask) return { at: p.taskMarkColumn, remove: 1, insert: taskMark(toggledTaskState(p.task)) };
     if (p.hasList) return { at: p.afterMarker, remove: 0, insert: '[ ] ' };
     return { at: p.markerStart, remove: 0, insert: '- [ ] ' };
+  });
+}
+
+/**
+ * ⌥⌘L: step the tasks on the selected lines to the next status (not started, in progress, done, and round
+ * again). Every selected task lands on the status after the first one's, so a mixed selection ends up alike.
+ * Lines without a box stay as they are; null when no selected line has one.
+ */
+export function nextTaskStatusEdit(doc: TextDocument, sel: Selection): Edit | null {
+  const [a, b] = selectedLines(doc, sel);
+  let next: TaskState | null = null;
+  for (let i = a; i <= b && next === null; i++) {
+    const p = parseLinePrefix(doc.getLineText(i));
+    if (p.hasTask) next = taskStateOrder[(taskStateOrder.indexOf(p.task) + 1) % taskStateOrder.length]!;
+  }
+  if (next === null) return null;
+  const state = next;
+  return spliceLines(doc, sel, a, b, (text) => {
+    const p = parseLinePrefix(text);
+    if (!p.hasTask || p.task === state) return null;
+    return { at: p.taskMarkColumn, remove: 1, insert: taskMark(state) };
   });
 }
 
@@ -913,7 +953,7 @@ export function listEdit(doc: TextDocument, sel: Selection, kind: 'unordered' | 
   const lines = nonBlank(doc, a, b);
   const all = lines.every((i) => parseLinePrefix(doc.getLineText(i)).list === kind);
   let n = 0;
-  return spliceLines(doc, sel, a, b, (text, i) => {
+  const edit = spliceLines(doc, sel, a, b, (text, i) => {
     if (!lines.includes(i)) return null;
     const p = parseLinePrefix(text);
     const remove = p.hasList ? p.afterMarker - p.markerStart : 0;
@@ -921,6 +961,8 @@ export function listEdit(doc: TextDocument, sel: Selection, kind: 'unordered' | 
     n++;
     return { at: p.markerStart, remove, insert: kind === 'ordered' ? `${n}. ` : '- ' };
   });
+  // New numbered items join a numbered list right above or below them, and that list renumbers.
+  return edit && kind === 'ordered' && !all ? withRenumber(doc, edit, [a]) : edit;
 }
 
 /**

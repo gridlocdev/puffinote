@@ -1,4 +1,3 @@
-import { parseLinePrefix, taskStateOrder } from '@puffinote/markdown';
 import type { CommandSpec } from '../commands/command.ts';
 import { isMac } from '../commands/shortcut.ts';
 import {
@@ -10,10 +9,10 @@ import {
   listEdit,
   moveItemsToEdgeEdit,
   moveLinesEdit,
+  nextTaskStatusEdit,
   quoteEdit,
   removeTaskEdit,
   ruleEdit,
-  setTaskStateEdit,
   toggleInlineEdit,
   toggleTaskEdit,
   withTaskSort,
@@ -268,18 +267,12 @@ export function markdownCommandSpecs(target: EditorCommandTarget): CommandSpec[]
     {
       id: 'format.taskStatus',
       title: 'Next Task Status',
-      description: 'Step this task through not started, in progress, and done.',
+      description: 'Step the selected tasks through not started, in progress, and done.',
       group: 'Format',
       shortcut: 'mod+alt+l',
       keywords: 'in progress started',
       enabled: has,
-      run: edit((doc, sel) => {
-        const line = doc.getPosition(sel.caret).line;
-        const p = parseLinePrefix(doc.getLineText(line));
-        if (!p.hasTask) return null;
-        const next = taskStateOrder[(taskStateOrder.indexOf(p.task) + 1) % taskStateOrder.length]!;
-        return sorted(doc, setTaskStateEdit(doc, sel, line, next));
-      }),
+      run: edit((doc, sel) => sorted(doc, nextTaskStatusEdit(doc, sel))),
     },
     {
       id: 'format.removeTask',
