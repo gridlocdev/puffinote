@@ -1,10 +1,25 @@
 // Every test sits in a test.describe named after its docs/features.md heading, so the feature map test finds it.
-import { commandMenu, expect, openApp, openNote, runCommand, test, watchErrors } from './fixtures.ts';
+import { commandMenu, editor, expect, openApp, openNote, runCommand, test, watchErrors } from './fixtures.ts';
 
 test.describe('Finding things', () => {
   test.beforeEach(async ({ seed, page }) => {
     seed('basic');
     await openApp(page);
+  });
+
+  test('a click on a folder keeps the keyboard in the tree, not in the open note', async ({ page }) => {
+    await openNote(page, 'welcome');
+    await expect(editor(page)).toBeFocused();
+    const tree = page.getByRole('tree', { name: 'Files' });
+    await tree.getByRole('treeitem', { name: 'Trips' }).click();
+    await expect(tree.getByRole('treeitem', { name: 'Trips' })).toHaveAttribute('aria-expanded', 'true');
+    await expect(tree).toBeFocused();
+    await expect(tree.getByRole('treeitem', { name: 'Trips' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ArrowDown');
+    await expect(tree.getByRole('treeitem', { name: 'Packing list.md' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 
   test('starts with no errors', async ({ page }) => {

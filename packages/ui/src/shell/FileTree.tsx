@@ -354,21 +354,25 @@ export function FileTree(props: {
             style={{ paddingLeft: `${8 + row.depth * 14}px` }}
             onPointerDown={(e) => onPointerDown(e, n)}
             onMouseDown={(e) => {
-              // A click that opens a note sends the keyboard to the editor, and one that opens a folder
-              // leaves the selection alone: either way the tree doesn't take the keyboard, so no row flashes
-              // the selection's accent.
-              if (opensOnClick(e)) e.preventDefault();
+              // A click that opens a note sends the keyboard to the editor, so the tree doesn't take it and no
+              // row flashes the selection's accent. A folder click keeps the keyboard in the tree.
+              if (opensOnClick(e) && n.kind === 'file') e.preventDefault();
             }}
             onClick={(e) => {
               if (suppressClick.current) return;
               if (opensOnClick(e)) {
-                // A note is selected once it's open; a folder opens or closes without being selected.
+                // A note is selected once it's open. A folder is selected and opens or closes, and the keyboard
+                // stays in the tree, so the arrow keys go on from it (PRD §6.1).
                 if (n.kind === 'file')
                   model
                     .openFile(n.path)
                     .then(() => (nb.selected.value = n.path))
                     .catch(model.report);
-                else activate(n);
+                else {
+                  nb.selected.value = n.path;
+                  activate(n);
+                  ref.current?.focus();
+                }
                 return;
               }
               nb.selected.value = n.path;
