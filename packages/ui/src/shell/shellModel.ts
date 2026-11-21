@@ -28,10 +28,12 @@ import {
   baseName,
   invalidNameReason,
   isWithin,
+  joinPath,
   mimeOf,
   parentOf,
   resolveRelative,
   stemOf,
+  uniqueName,
 } from '../platform/paths.ts';
 import type { ImportFile } from '../notebook/importFiles.ts';
 import type { ConfirmOptions, PromptOptions } from './Dialog.tsx';
@@ -1169,11 +1171,57 @@ export class ShellModel {
     if ((await nb.createFolder(dir, name)) && this.layout.peek() === 'rail') this.focusTree();
   }
 
-  /** The folders `path` can move into (PRD §6.1), the top level (`''`) first. */
+  /**
+   * The folders `path` can move into (PRD §6.1), the top level (`''`) first: all but its own folder and, for a
+   * folder, itself and the folders in it. A folder that already has an item of the same name is listed too;
+   * picking it offers a new name (see `moveTo`).
+   */
   moveTargets(path: string): string[] {
     const nb = this.notebook.peek();
     if (!nb) return [];
-    return ['', ...allFolders(nb.tree.peek())].filter((dir) => nb.canMove(path, dir));
+    return ['', ...allFolders(nb.tree.peek())].filter(
+      (dir) => parentOf(path) !== dir && !isWithin(dir, path),
+    );
+  }
+
+  /**
+   * Move To… picked `dir` (PRD §6.1). When an item of the same name is already there, say so and offer to
+   * rename the one being moved, suggesting a free name; the rename and the move are one step.
+   */
+  async moveTo(path: string, dir: string): Promise<void> {
+    const nb = this.notebook.peek();
+    if (!nb) return;
+    const name = baseName(path);
+    const there = (n: string) => findNode(nb.tree.peek(), joinPath(dir, n));
+    if (!there(name)) {
+      await nb.move(path, dir);
+      return;
+    }
+    const node = findNode(nb.tree.peek(), path);
+    const what = node?.kind === 'dir' ? 'folder' : fileKind(path) === 'note' ? 'note' : 'file';
+    const folder = dir === '' ? 'the top level' : `“${baseName(dir)}”`;
+    const answer = await this.confirm({
+      title: `“${name}” is already there`,
+      message: `A ${what} named “${name}” is already in ${folder}. Rename the one you’re moving to put it there too.`,
+      buttons: [
+        { label: 'Cancel', value: 'cancel' },
+        { label: 'Rename…', value: 'rename', kind: 'primary' },
+      ],
+    });
+    if (answer !== 'rename' || this.notebook.peek() !== nb) return;
+    const target = findNode(nb.tree.peek(), dir);
+    const taken = new Set((target?.children ?? []).map((c) => c.name));
+    const suggested = uniqueName(name, taken);
+    const stem = node?.kind === 'dir' ? suggested : stemOf(suggested);
+    const next = await this.prompt({
+      title: `Move “${name}” To ${dir === '' ? nb.name : baseName(dir)}`,
+      label: 'New name',
+      value: stem,
+      suffix: suggested.slice(stem.length),
+      confirm: 'Move',
+      validate: (v) => invalidNameReason(v) ?? (there(v) ? `“${v}” is already there too.` : null),
+    });
+    if (next !== null) await nb.move(path, dir, next);
   }
 
   async rename(path: string): Promise<void> {

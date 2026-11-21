@@ -938,13 +938,15 @@ export class Notebook {
 
   /**
    * Move a file or folder into `dir` (PRD §6: a plain move; links aren't rewritten). Moving into its own
-   * folder or into itself does nothing. Returns the new path.
+   * folder or into itself does nothing. With `name`, it lands under that name instead, in the same step (a
+   * same-named item is already there). Returns the new path.
    */
-  async move(path: string, dir: string): Promise<string | null> {
+  async move(path: string, dir: string, name?: string): Promise<string | null> {
     if (parentOf(path) === dir || isWithin(dir, path)) return null;
+    if (name !== undefined && !this.checkName(name)) return null;
     return this.relocate(path, (from) => {
       const into = this.follow(dir);
-      return parentOf(from) === into || isWithin(into, from) ? null : joinPath(into, baseName(from));
+      return parentOf(from) === into || isWithin(into, from) ? null : joinPath(into, name ?? baseName(from));
     });
   }
 

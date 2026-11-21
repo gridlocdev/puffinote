@@ -70,8 +70,8 @@ describe('ShellModel Move To', () => {
     const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
     const m = new ShellModel();
     m.session.set(nb);
-    // Not its own folder or anything inside it, and not where a same-named item already is.
-    expect(m.moveTargets('a')).toEqual(['c/a']);
+    // Not its own folder or anything inside it; a folder with a same-named item is listed (moveTo asks).
+    expect(m.moveTargets('a')).toEqual(['c', 'c/a']);
     expect(m.moveTargets('a/b')).toEqual(['', 'c', 'c/a']);
     expect(m.moveTargets('top.md')).toEqual(['a', 'a/b', 'c', 'c/a']);
     m.openFileMenu(findNode(nb.tree.value, 'top.md'), '', { x: 0, y: 0 });
@@ -79,6 +79,41 @@ describe('ShellModel Move To', () => {
     const item = menu?.kind === 'menu' ? menu.items.find((i) => i?.label === 'Move To…') : undefined;
     item?.run();
     expect(m.overlay.value).toEqual({ kind: 'moveTo', path: 'top.md' });
+    m.session.set(null);
+  });
+});
+
+describe('ShellModel Move To a folder that has the name already', () => {
+  it('says so and offers a free name for the one being moved', async () => {
+    const store = new MemoryStore('N', { 'x.md': 'mine', 'f/x.md': 'theirs', 'f/x 2.md': '' });
+    const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
+    const m = new ShellModel();
+    m.session.set(nb);
+
+    let moving = m.moveTo('x.md', 'f');
+    await vi.waitFor(() => expect(m.overlay.value?.kind).toBe('confirm'));
+    let o = m.overlay.value;
+    expect(o?.kind === 'confirm' && o.options.message).toBe(
+      'A note named “x.md” is already in “f”. Rename the one you’re moving to put it there too.',
+    );
+    if (o?.kind === 'confirm') o.done('cancel');
+    await moving;
+    expect(findNode(nb.tree.peek(), 'x.md')).toBeTruthy();
+
+    moving = m.moveTo('x.md', 'f');
+    await vi.waitFor(() => expect(m.overlay.value?.kind).toBe('confirm'));
+    o = m.overlay.value;
+    if (o?.kind === 'confirm') o.done('rename');
+    await vi.waitFor(() => expect(m.overlay.value?.kind).toBe('prompt'));
+    o = m.overlay.value;
+    if (o?.kind !== 'prompt') throw new Error('no prompt');
+    expect([o.options.value, o.options.suffix]).toEqual(['x 3', '.md']);
+    expect(o.options.validate?.('x 2.md')).toBe('“x 2.md” is already there too.');
+    o.done('mine.md');
+    await moving;
+    expect(findNode(nb.tree.peek(), 'x.md')).toBeNull();
+    expect(new TextDecoder().decode((await store.read('f/mine.md')).bytes)).toBe('mine');
+    expect(new TextDecoder().decode((await store.read('f/x.md')).bytes)).toBe('theirs');
     m.session.set(null);
   });
 });

@@ -186,7 +186,7 @@ function Overlays({ model, prefs }: { readonly model: ShellModel; readonly prefs
           folders={model.moveTargets(o.path)}
           notebookName={nb.name}
           onMove={(dir) => {
-            nb.move(o.path, dir).catch(nb.report);
+            model.moveTo(o.path, dir).catch(nb.report);
           }}
           onClose={close}
         />

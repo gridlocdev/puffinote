@@ -66,6 +66,33 @@ test.describe('Keeping up with the folder', () => {
     await expect.poll(() => readDataIfThere('Empty.md')).not.toBeNull();
   });
 
+  test('Move To a folder that has a note of the same name offers to rename the one moving', async ({
+    page,
+  }) => {
+    writeData('Trips/Welcome.md', 'theirs\n');
+    await openApp(page);
+    await page
+      .getByRole('tree', { name: 'Files' })
+      .getByRole('treeitem', { name: 'Welcome.md' })
+      .click({
+        modifiers: ['Alt'],
+      });
+    await runCommand(page, 'Move To');
+    await page.keyboard.type('Trips');
+    await expect(page.getByRole('option', { name: /Trips/ })).toBeVisible();
+    await page.keyboard.press('Enter');
+    const asked = page.getByRole('dialog', { name: '“Welcome.md” is already there' });
+    await expect(asked).toContainText('A note named “Welcome.md” is already in “Trips”.');
+    await asked.getByRole('button', { name: 'Rename…' }).click();
+    const named = page.getByRole('dialog', { name: 'Move “Welcome.md” To Trips' });
+    await expect(named.getByRole('textbox')).toHaveValue('Welcome 2');
+    await named.getByRole('textbox').fill('Welcome old');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => readDataIfThere('Trips/Welcome old.md')).toContain('# Welcome');
+    expect(readData('Trips/Welcome.md')).toBe('theirs\n');
+    await expect.poll(() => readDataIfThere('Welcome.md')).toBeUndefined();
+  });
+
   test('a note changed by another app shows the new text', async ({ page }) => {
     await openNote(page, 'café');
     writeData('Café ☕ notes.md', '# Café ☕ notes\n\nRewritten somewhere else.\n');
