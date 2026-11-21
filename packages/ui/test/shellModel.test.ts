@@ -4,7 +4,7 @@ import { Notebook } from '../src/notebook/notebook.ts';
 import { findNode } from '../src/notebook/tree.ts';
 import { memoryPrefs } from '../src/notebook/settings.ts';
 import { MemoryStore } from '../src/platform/memoryStore.ts';
-import { nextTabStop } from '../src/shell/Dialog.tsx';
+import { nextTabStop, promptAnswer } from '../src/shell/Dialog.tsx';
 import { ShellModel } from '../src/shell/shellModel.ts';
 
 const buttons = [
@@ -562,6 +562,55 @@ describe('ShellModel closing a tab that changed on disk', () => {
   });
 });
 
+describe('ShellModel renames and deletes (PRD §6.1)', () => {
+  it('asks for a file’s name without its extension, shown after the field, and keeps it', async () => {
+    const nb = await Notebook.open(new MemoryStore('N', { 'Dentist.md': 'x', 'pic.PNG': '' }), {
+      prefs: memoryPrefs({ autoSave: false }),
+    });
+    const m = new ShellModel();
+    m.session.set(nb);
+    const renaming = m.rename('Dentist.md');
+    await vi.waitFor(() => expect(m.overlay.value?.kind).toBe('prompt'));
+    const o = m.overlay.value;
+    expect(o?.kind === 'prompt' && [o.options.value, o.options.suffix]).toEqual(['Dentist', '.md']);
+    if (o?.kind === 'prompt') o.done('Dentist results.md');
+    await renaming;
+    expect(findNode(nb.tree.peek(), 'Dentist results.md')).toBeTruthy();
+
+    void m.rename('pic.PNG');
+    await vi.waitFor(() => expect(m.overlay.value?.kind).toBe('prompt'));
+    const p = m.overlay.value;
+    expect(p?.kind === 'prompt' && [p.options.value, p.options.suffix]).toEqual(['pic', '.PNG']);
+    m.close();
+    m.session.set(null);
+  });
+
+  it('adds the suffix to what is typed once', () => {
+    expect(promptAnswer(' a ', '.md')).toBe('a.md');
+    expect(promptAnswer('a.md', '.md')).toBe('a.md');
+    expect(promptAnswer('a.MD', '.md')).toBe('a.MD');
+    expect(promptAnswer('.md', '.md')).toBe('.md.md');
+    expect(promptAnswer('  ', '.md')).toBe('');
+    expect(promptAnswer('a', '')).toBe('a');
+  });
+
+  it('Delete Note… asks to delete the note in front', async () => {
+    const nb = await Notebook.open(new MemoryStore('N', { 'a.md': 'a', 'b.md': 'b' }), {
+      prefs: memoryPrefs({ autoSave: false }),
+    });
+    const m = new ShellModel();
+    m.session.set(nb);
+    expect(m.menuCatalog.run('shell.deleteNote')).toBe(false);
+    await nb.openFile('b.md');
+    expect(m.menuCatalog.run('shell.deleteNote')).toBe(true);
+    await vi.waitFor(() => expect(m.overlay.value?.kind).toBe('confirm'));
+    const o = m.overlay.value;
+    expect(o?.kind === 'confirm' && o.options.title).toBe('Delete “b.md”?');
+    m.close();
+    m.session.set(null);
+  });
+});
+
 describe('ShellModel in the Library layout (PRD §6)', () => {
   it('renames, deletes and creates for the note in front and the folder shown, not an old tree selection', async () => {
     const store = new MemoryStore('N', { 'a/x.md': 'x', 'b/y.md': 'y' });
@@ -582,7 +631,7 @@ describe('ShellModel in the Library layout (PRD §6)', () => {
 
     void m.menuCatalog.run('shell.rename');
     await vi.waitFor(() => expect(m.overlay.value).not.toBeNull());
-    expect(asked()).toMatchObject({ title: 'Rename', value: 'y.md' });
+    expect(asked()).toMatchObject({ title: 'Rename', value: 'y' });
 
     void m.menuCatalog.run('shell.delete');
     await vi.waitFor(() => expect(m.overlay.value).not.toBeNull());

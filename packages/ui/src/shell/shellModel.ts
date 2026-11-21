@@ -530,7 +530,8 @@ export class ShellModel {
       const path = node.path;
       items.push(null, item('shell.rename', { path }, { shortcut: 'F2' }), item('shell.moveTo', { path }));
       if (store.reveal) items.push(item('shell.revealInFolder', { path }));
-      items.push(null, item('shell.delete', { path }, { danger: true }));
+      // The tree's own key for it (PRD §6.1), shown here as F2 is for Rename.
+      items.push(null, item('shell.delete', { path }, { danger: true, shortcut: treeDeleteKey }));
     }
     this.open({ kind: 'menu', x: at.x, y: at.y, items });
   }
@@ -1180,12 +1181,14 @@ export class ShellModel {
     if (!nb || !path) return;
     const name = baseName(path);
     const node = findNode(nb.tree.peek(), path);
-    const stem = node?.kind === 'file' ? stemOf(name).length : name.length;
+    // A file's extension stays: it shows after the field, not in it (PRD §6.1).
+    const stem = node?.kind === 'file' ? stemOf(name) : name;
+    const suffix = name.slice(stem.length);
     const next = await this.prompt({
       title: 'Rename',
       label: 'Name',
-      value: name,
-      select: [0, stem || name.length],
+      value: stem,
+      suffix,
       confirm: 'Rename',
       validate: (v) =>
         invalidNameReason(v) ??
@@ -1367,6 +1370,9 @@ function cancelDialog(o: Overlay): void {
   if (o.kind === 'prompt') o.done(null);
   else if (o.kind === 'confirm') o.done('cancel');
 }
+
+/** The key that deletes the selected row in the tree: ⌘⌫ on macOS, as in Finder, and Delete elsewhere. */
+const treeDeleteKey = isMac ? formatShortcut(parseShortcut('mod+backspace')) : 'Delete';
 
 /** The shell's own commands (PRD §8.1). Ids start `shell.` or `view.sidebar.`, apart from the editor's. */
 function shellCommandSpecs(m: ShellModel): CommandSpec[] {
@@ -1616,6 +1622,16 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       icon: 'trash-2',
       enabled: (t) => !!pathOf(t),
       run: (t) => m.remove(pathOf(t)!),
+    },
+    {
+      id: 'shell.deleteNote',
+      title: 'Delete Note…',
+      description: 'Delete the note in front, after asking.',
+      group: 'File',
+      icon: 'trash-2',
+      keywords: 'remove trash',
+      enabled: () => hasNb() && !!tab()?.path.peek(),
+      run: () => m.remove(tab()!.path.peek()),
     },
     {
       id: 'shell.moveTo',

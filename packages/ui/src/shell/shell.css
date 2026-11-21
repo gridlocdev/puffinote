@@ -1385,6 +1385,22 @@
   font: inherit;
 }
 
+.pn-field-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pn-field-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pn-field-suffix {
+  color: var(--pn-muted);
+  white-space: nowrap;
+}
+
 .pn-field input[aria-invalid='true'] {
   border-color: var(--pn-danger);
 }

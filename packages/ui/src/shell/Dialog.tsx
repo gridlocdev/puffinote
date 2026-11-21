@@ -82,20 +82,33 @@ export interface PromptOptions {
   /** The part of `value` to select at first (a name without its extension). */
   readonly select?: readonly [number, number];
   readonly confirm: string;
-  /** A reason the value can't be accepted, shown under the field; null when it can. */
+  /**
+   * Text shown after the field and added to the answer (a file's extension, which renaming keeps). Typed again
+   * at the end of the field, it isn't doubled.
+   */
+  readonly suffix?: string;
+  /** A reason the value can't be accepted, shown under the field; null when it can. Gets the whole answer. */
   readonly validate?: (value: string) => string | null;
+}
+
+/** The answer a prompt gives for what is typed in its field: trimmed, with the suffix once at the end. */
+export function promptAnswer(typed: string, suffix = ''): string {
+  const v = typed.trim();
+  if (!suffix || v === '') return v;
+  return v.toLowerCase().endsWith(suffix.toLowerCase()) && v.length > suffix.length ? v : v + suffix;
 }
 
 /** Ask for one line of text (a name). Resolves null on Cancel. */
 export function PromptDialog(props: PromptOptions & { readonly onDone: (value: string | null) => void }) {
   const [value, setValue] = useState(props.value);
-  const problem = value.trim() === '' ? '' : (props.validate?.(value.trim()) ?? null);
-  const ok = value.trim() !== '' && problem === null;
+  const answer = promptAnswer(value, props.suffix);
+  const problem = answer === '' ? '' : (props.validate?.(answer) ?? null);
+  const ok = answer !== '' && problem === null;
   return (
     <Dialog
       title={props.title}
       onClose={() => props.onDone(null)}
-      onSubmit={() => ok && props.onDone(value.trim())}
+      onSubmit={() => ok && props.onDone(answer)}
       actions={
         <>
           <button type="button" onClick={() => props.onDone(null)}>
@@ -109,14 +122,22 @@ export function PromptDialog(props: PromptOptions & { readonly onDone: (value: s
     >
       <label class="pn-field">
         <span>{props.label}</span>
-        <input
-          value={value}
-          spellcheck={false}
-          autocomplete="off"
-          data-select={props.select ? props.select.join(',') : undefined}
-          aria-invalid={problem ? true : undefined}
-          onInput={(e) => setValue((e.target as HTMLInputElement).value)}
-        />
+        <span class="pn-field-row">
+          <input
+            value={value}
+            spellcheck={false}
+            autocomplete="off"
+            data-select={props.select ? props.select.join(',') : undefined}
+            aria-invalid={problem ? true : undefined}
+            aria-description={props.suffix ? `Ends in ${props.suffix}` : undefined}
+            onInput={(e) => setValue((e.target as HTMLInputElement).value)}
+          />
+          {props.suffix && (
+            <span class="pn-field-suffix" aria-hidden="true">
+              {props.suffix}
+            </span>
+          )}
+        </span>
       </label>
       {problem && <p class="pn-field-error">{problem}</p>}
     </Dialog>
