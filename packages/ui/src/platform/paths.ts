@@ -81,13 +81,15 @@ function decodeURIComponentSafe(s: string): string {
 }
 
 /** `name` if no sibling has it, else `stem 2.ext`, `stem 3.ext`, … */
-export function uniqueName(name: string, taken: ReadonlySet<string>): string {
-  if (!taken.has(name)) return name;
+export function uniqueName(name: string, taken: ReadonlySet<string>, ignoreCase = false): string {
+  // With `ignoreCase`, `taken` holds lower-case names: macOS and Windows disks treat “A.md” and “a.md” as one.
+  const free = (n: string) => !taken.has(ignoreCase ? n.toLowerCase() : n);
+  if (free(name)) return name;
   const ext = extOf(name);
   const stem = ext ? name.slice(0, -ext.length) : name;
   for (let n = 2; ; n++) {
     const candidate = `${stem} ${n}${ext}`;
-    if (!taken.has(candidate)) return candidate;
+    if (free(candidate)) return candidate;
   }
 }
 

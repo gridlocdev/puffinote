@@ -18,6 +18,7 @@ import { hasScheme } from '../notebook/urls.ts';
 import {
   allFiles,
   allFolders,
+  childNamed,
   fileKind,
   findNode,
   hasFolders,
@@ -28,7 +29,6 @@ import {
   baseName,
   invalidNameReason,
   isWithin,
-  joinPath,
   mimeOf,
   parentOf,
   resolveRelative,
@@ -1245,8 +1245,10 @@ export class ShellModel {
     const nb = this.notebook.peek();
     if (!nb) return;
     const name = baseName(path);
-    const there = (n: string) => findNode(nb.tree.peek(), joinPath(dir, n));
-    if (!there(name)) {
+    // Names that differ only in case clash too, as they do on macOS and Windows disks.
+    const there = (n: string) => childNamed(findNode(nb.tree.peek(), dir), n);
+    const clash = there(name);
+    if (!clash) {
       await nb.move(path, dir);
       return;
     }
@@ -1254,12 +1256,12 @@ export class ShellModel {
     const what = node?.kind === 'dir' ? 'folder' : fileKind(path) === 'note' ? 'note' : 'file';
     const folder = dir === '' ? 'the top level' : `“${baseName(dir)}”`;
     // Two folders can become one (PRD §6.1); anything else can only go in under another name.
-    const canMerge = node?.kind === 'dir' && there(name)?.kind === 'dir';
+    const canMerge = node?.kind === 'dir' && clash.kind === 'dir';
     const answer = await this.confirm({
-      title: `“${name}” is already there`,
+      title: `“${clash.name}” is already there`,
       message: canMerge
-        ? `A folder named “${name}” is already in ${folder}. Merge moves everything in the one you’re moving into it; a file whose name is taken keeps both, the moved one with a number added. Or rename the one you’re moving to keep the folders apart.`
-        : `A ${what} named “${name}” is already in ${folder}. Rename the one you’re moving to put it there too.`,
+        ? `A folder named “${clash.name}” is already in ${folder}. Merge moves everything in the one you’re moving into it; a file whose name is taken keeps both, the moved one with a number added. Or rename the one you’re moving to keep the folders apart.`
+        : `A ${what} named “${clash.name}” is already in ${folder}. Rename the one you’re moving to put it there too.`,
       buttons: canMerge
         ? [
             { label: 'Cancel', value: 'cancel' },
@@ -1273,24 +1275,24 @@ export class ShellModel {
     });
     if (this.notebook.peek() !== nb) return;
     if (answer === 'merge') {
-      const merged = await nb.merge(path, dir);
+      const merged = await nb.merge(path, dir, clash.name);
       if (merged) {
         const kept = merged.renamed.length;
         nb.notify(
           'info',
           kept === 0
-            ? `Merged the two “${name}” folders.`
+            ? `Merged the two “${clash.name}” folders.`
             : kept === 1
-              ? `Merged the two “${name}” folders. Its name was taken, so one moved item is now “${baseName(merged.renamed[0]!)}”.`
-              : `Merged the two “${name}” folders. Their names were taken, so ${kept} moved items got a number added.`,
+              ? `Merged the two “${clash.name}” folders. Its name was taken, so one moved item is now “${baseName(merged.renamed[0]!)}”.`
+              : `Merged the two “${clash.name}” folders. Their names were taken, so ${kept} moved items got a number added.`,
         );
       }
       return;
     }
     if (answer !== 'rename') return;
     const target = findNode(nb.tree.peek(), dir);
-    const taken = new Set((target?.children ?? []).map((c) => c.name));
-    const suggested = uniqueName(name, taken);
+    const taken = new Set((target?.children ?? []).map((c) => c.name.toLowerCase()));
+    const suggested = uniqueName(name, taken, true);
     const stem = node?.kind === 'dir' ? suggested : stemOf(suggested);
     const next = await this.prompt({
       title: `Move “${name}” To ${dir === '' ? nb.name : baseName(dir)}`,

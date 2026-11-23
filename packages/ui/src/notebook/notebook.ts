@@ -30,6 +30,7 @@ import { encodeJson, ensureStateDir, parseJson, sameBytes, writeOver } from './s
 import {
   allFiles,
   ancestorsOf,
+  childNamed,
   emptyTree,
   fileKind,
   ignoredChange,
@@ -1008,7 +1009,7 @@ export class Notebook {
   /** Whether moving `path` into `dir` would do anything (the drag indicator shows only then). */
   canMove(path: string, dir: string): boolean {
     if (parentOf(path) === dir || isWithin(dir, path)) return false;
-    return !findNode(this.tree.value, joinPath(dir, baseName(path)));
+    return !childNamed(findNode(this.tree.value, dir), baseName(path));
   }
 
   /** Run `fn` holding the move lock, after the moves and new files before it. */
@@ -1101,14 +1102,19 @@ export class Notebook {
    * across, hidden files too. Folders that are in both merge the same way; a file whose name is taken there
    * keeps both, the moved one under the next free name (“a 2.md”). Nothing is overwritten. The emptied
    * folder is removed. Returns the merged folder and the moved items that got new names, or null when
-   * nothing was merged.
+   * nothing was merged. `intoName` is the folder there when its name differs in case (“ideas” for “Ideas”).
+   * Names that differ only in case count as the same, as they do on macOS and Windows disks.
    */
-  async merge(path: string, dir: string): Promise<{ into: string; renamed: string[] } | null> {
+  async merge(
+    path: string,
+    dir: string,
+    intoName?: string,
+  ): Promise<{ into: string; renamed: string[] } | null> {
     if (this.disposed) return null;
     const done = await this.exclusive(async () => {
       if (this.disposed) return null;
       const from = this.follow(path);
-      const into = joinPath(this.follow(dir), baseName(from));
+      const into = joinPath(this.follow(dir), intoName ?? baseName(from));
       const tree = this.tree.peek();
       if (findNode(tree, from)?.kind !== 'dir' || findNode(tree, into)?.kind !== 'dir') {
         this.notify('error', `“${baseName(from)}” can’t be merged there any more.`);
@@ -1118,18 +1124,18 @@ export class Notebook {
       const moves: { from: string; to: string; files: string[] }[] = [];
       const renamed: string[] = [];
       const walk = async (src: string, dst: string): Promise<boolean> => {
-        const have = new Map((await this.store.list(dst)).map((e) => [e.name, e]));
+        const have = new Map((await this.store.list(dst)).map((e) => [e.name.toLowerCase(), e]));
         for (const e of await this.store.list(src)) {
-          const there = have.get(e.name);
+          const there = have.get(e.name.toLowerCase());
           if (there?.kind === 'dir' && e.kind === 'dir') {
             if (!(await walk(e.path, there.path))) return false;
             continue;
           }
-          const name = there ? uniqueName(e.name, new Set(have.keys())) : e.name;
+          const name = there ? uniqueName(e.name, new Set(have.keys()), true) : e.name;
           const to = joinPath(dst, name);
           const files = await this.moveNow(e.path, to);
           if (!files) return false;
-          have.set(name, { ...e, path: to, name });
+          have.set(name.toLowerCase(), { ...e, path: to, name });
           moves.push({ from: e.path, to, files });
           if (there) renamed.push(to);
         }

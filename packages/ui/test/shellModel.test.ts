@@ -156,6 +156,33 @@ describe('ShellModel Move To merges two folders of the same name', () => {
     m.session.set(null);
   });
 
+  it('counts a name that differs only in case as taken, as macOS and Windows disks do', async () => {
+    const store = new MemoryStore('N', {
+      'a/Ideas/one.md': 'one',
+      'a/Ideas/Same.md': 'mine',
+      'ideas/same.md': 'theirs',
+    });
+    const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
+    const m = new ShellModel();
+    m.session.set(nb);
+
+    const moving = m.moveTo('a/Ideas', '');
+    await vi.waitFor(() => expect(m.overlay.value?.kind).toBe('confirm'));
+    const o = m.overlay.value;
+    if (o?.kind !== 'confirm') throw new Error('no confirm');
+    expect(o.options.title).toBe('“ideas” is already there');
+    expect(o.options.buttons.map((b) => b.label)).toEqual(['Cancel', 'Rename…', 'Merge']);
+    o.done('merge');
+    await moving;
+
+    const text = async (p: string) => new TextDecoder().decode((await store.read(p)).bytes);
+    expect(await text('ideas/one.md')).toBe('one');
+    expect(await text('ideas/same.md')).toBe('theirs');
+    expect(await text('ideas/Same 2.md')).toBe('mine');
+    expect(findNode(nb.tree.peek(), 'a/Ideas')).toBeNull();
+    m.session.set(null);
+  });
+
   it('offers only Rename when one of the two is a file', async () => {
     const store = new MemoryStore('N', { 'a/f/x.md': '', f: '' });
     const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });

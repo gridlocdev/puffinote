@@ -98,6 +98,20 @@ export function findNode(root: TreeNode, path: string): TreeNode | null {
   return null;
 }
 
+/**
+ * The item in folder `dir` that `name` would clash with: one of that name, or else one that differs only in
+ * case, since macOS and Windows disks treat “Ideas” and “ideas” as the same name.
+ */
+export function childNamed(dir: TreeNode | null, name: string): TreeNode | null {
+  if (!dir) return null;
+  const lower = name.toLowerCase();
+  return (
+    dir.children.find((c) => c.name === name) ??
+    dir.children.find((c) => c.name.toLowerCase() === lower) ??
+    null
+  );
+}
+
 /** Every file in the tree, depth first. */
 export function allFiles(root: TreeNode): TreeNode[] {
   const out: TreeNode[] = [];
