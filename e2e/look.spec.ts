@@ -37,4 +37,21 @@ test.describe('Two layouts', () => {
     await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
     await expect(tabs.first()).toContainText('Welcome');
   });
+
+  test('a reopened tab is scrolled into view in a strip too narrow for every tab', async ({ page }) => {
+    for (const name of ['welcome', 'empty', 'café', 'packing']) await openNote(page, name);
+    const strip = page.locator('.pn-tabs-scroll');
+    // Room for about two tabs, as in a narrow window with many notes open.
+    await strip.evaluate((el) => (el.style.flex = '0 0 200px'));
+    const tabs = page.getByRole('tablist', { name: 'Open notes' }).getByRole('tab');
+    await expect.poll(() => strip.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await tabs.first().click();
+    await page.keyboard.press('ControlOrMeta+KeyW');
+    // Scroll to the far end, away from where the closed tab was.
+    await strip.evaluate((el) => (el.scrollLeft = el.scrollWidth));
+    await expect(tabs.first()).not.toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('ControlOrMeta+Shift+KeyT');
+    await expect(tabs.first()).toContainText('Welcome');
+    await expect(tabs.first()).toBeInViewport({ ratio: 1 });
+  });
 });

@@ -14,12 +14,14 @@ export function TabStrip({ model, nb }: { readonly model: ShellModel; readonly n
   const ref = useRef<HTMLDivElement>(null);
   const showExt = nb.config.settings.value.showFileExtensions;
 
-  // The shortest scroll that brings the active tab into view; a tab already on screen doesn't move.
+  // The shortest scroll that brings the active tab into view; a tab already on screen doesn't move. It runs
+  // whenever the active tab or the tabs' order changes, so a tab just opened, reopened in its old place
+  // (⇧⌘T) or unpinned is shown.
   useLayoutEffect(() => {
     ref.current
       ?.querySelector('[aria-selected="true"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [active, tabs.length]);
+  }, [active, tabs, active?.pinned.value]);
 
   const menu = (tab: Tab, e: MouseEvent) => {
     e.preventDefault();
