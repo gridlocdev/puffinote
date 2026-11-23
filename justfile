@@ -92,9 +92,24 @@ install-desktop: package-desktop-dir
     target="/Applications/{{ app_name }}.app"
     built=$(ls -d "{{ release }}"/mac*/"{{ app_name }}.app" | head -1)
     # Anchored, so a shell command that merely mentions the path does not count.
-    if pgrep -f "^$target/Contents/MacOS/" >/dev/null; then
-      echo "{{ app_name }} is running — quit it first, then run this again." >&2
-      exit 1
+    running() { pgrep -f "^$target/Contents/MacOS/" >/dev/null; }
+    if running; then
+      # Ask in a native dialog; Cancel (or Escape) makes osascript fail, and the install stops.
+      if ! osascript >/dev/null 2>&1 <<'APPLESCRIPT'
+    display dialog "{{ app_name }} is running. Quit it so the new version can be installed? Your notes are saved first." with title "Install {{ app_name }}" buttons {"Cancel", "Quit and Install"} default button "Quit and Install" cancel button "Cancel" with icon caution
+    APPLESCRIPT
+      then
+        echo "Not installed: {{ app_name }} is still running." >&2
+        exit 1
+      fi
+      # A normal quit, so every window saves before it closes (the same as ⌘Q).
+      osascript -e "tell application \"$target\" to quit" >/dev/null
+      for _ in $(seq 60); do running || break; sleep 0.5; done
+      if running; then
+        echo "{{ app_name }} didn't quit (a window may be asking something). Quit it, then run this again." >&2
+        exit 1
+      fi
+      echo "Quit {{ app_name }}."
     fi
     trashed=""
     if [ -d "$target" ]; then
