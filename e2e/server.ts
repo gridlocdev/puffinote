@@ -10,6 +10,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -50,7 +51,8 @@ export function readDataIfThere(file: string): string | undefined {
   return existsSync(`${DATA}/${file}`) ? readData(file) : undefined;
 }
 
-/** Change a note on disk, as another app or machine would. */
+/** Change a note on disk, as another app or machine would, making its folders if they aren't there. */
 export function writeData(file: string, text: string): void {
+  mkdirSync(dirname(`${DATA}/${file}`), { recursive: true });
   writeFileSync(`${DATA}/${file}`, text);
 }

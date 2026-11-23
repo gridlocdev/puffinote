@@ -1200,15 +1200,41 @@ export class ShellModel {
     const node = findNode(nb.tree.peek(), path);
     const what = node?.kind === 'dir' ? 'folder' : fileKind(path) === 'note' ? 'note' : 'file';
     const folder = dir === '' ? 'the top level' : `“${baseName(dir)}”`;
+    // Two folders can become one (PRD §6.1); anything else can only go in under another name.
+    const canMerge = node?.kind === 'dir' && there(name)?.kind === 'dir';
     const answer = await this.confirm({
       title: `“${name}” is already there`,
-      message: `A ${what} named “${name}” is already in ${folder}. Rename the one you’re moving to put it there too.`,
-      buttons: [
-        { label: 'Cancel', value: 'cancel' },
-        { label: 'Rename…', value: 'rename', kind: 'primary' },
-      ],
+      message: canMerge
+        ? `A folder named “${name}” is already in ${folder}. Merge moves everything in the one you’re moving into it; a file whose name is taken keeps both, the moved one with a number added. Or rename the one you’re moving to keep the folders apart.`
+        : `A ${what} named “${name}” is already in ${folder}. Rename the one you’re moving to put it there too.`,
+      buttons: canMerge
+        ? [
+            { label: 'Cancel', value: 'cancel' },
+            { label: 'Rename…', value: 'rename' },
+            { label: 'Merge', value: 'merge', kind: 'primary' },
+          ]
+        : [
+            { label: 'Cancel', value: 'cancel' },
+            { label: 'Rename…', value: 'rename', kind: 'primary' },
+          ],
     });
-    if (answer !== 'rename' || this.notebook.peek() !== nb) return;
+    if (this.notebook.peek() !== nb) return;
+    if (answer === 'merge') {
+      const merged = await nb.merge(path, dir);
+      if (merged) {
+        const kept = merged.renamed.length;
+        nb.notify(
+          'info',
+          kept === 0
+            ? `Merged the two “${name}” folders.`
+            : kept === 1
+              ? `Merged the two “${name}” folders. Its name was taken, so one moved item is now “${baseName(merged.renamed[0]!)}”.`
+              : `Merged the two “${name}” folders. Their names were taken, so ${kept} moved items got a number added.`,
+        );
+      }
+      return;
+    }
+    if (answer !== 'rename') return;
     const target = findNode(nb.tree.peek(), dir);
     const taken = new Set((target?.children ?? []).map((c) => c.name));
     const suggested = uniqueName(name, taken);

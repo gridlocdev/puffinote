@@ -93,6 +93,27 @@ test.describe('Keeping up with the folder', () => {
     await expect.poll(() => readDataIfThere('Welcome.md')).toBeUndefined();
   });
 
+  test('Move To a folder that has a folder of the same name offers to merge them', async ({ page }) => {
+    writeData('Old/Trips/Packing list.md', 'older list\n');
+    writeData('Old/Trips/Tickets.md', 'tickets\n');
+    await openApp(page);
+    const tree = page.getByRole('tree', { name: 'Files' });
+    await tree.getByRole('treeitem', { name: 'Old' }).click();
+    // “Old” is open now, so its Trips comes before the top level's.
+    await tree.getByRole('treeitem', { name: 'Trips' }).first().click();
+    await runCommand(page, 'Move To');
+    // The top level comes first in the list.
+    await page.keyboard.press('Enter');
+    const asked = page.getByRole('dialog', { name: '“Trips” is already there' });
+    await expect(asked).toContainText('A folder named “Trips” is already in the top level.');
+    await asked.getByRole('button', { name: 'Merge' }).click();
+    await expect.poll(() => readDataIfThere('Trips/Tickets.md')).toBe('tickets\n');
+    expect(readData('Trips/Packing list.md')).not.toBe('older list\n');
+    expect(readData('Trips/Packing list 2.md')).toBe('older list\n');
+    await expect.poll(() => readDataIfThere('Old/Trips/Tickets.md')).toBeUndefined();
+    await expect(page.getByText('Merged the two “Trips” folders.')).toBeVisible();
+  });
+
   test('a note changed by another app shows the new text', async ({ page }) => {
     await openNote(page, 'café');
     writeData('Café ☕ notes.md', '# Café ☕ notes\n\nRewritten somewhere else.\n');

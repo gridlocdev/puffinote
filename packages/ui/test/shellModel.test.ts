@@ -118,6 +118,60 @@ describe('ShellModel Move To a folder that has the name already', () => {
   });
 });
 
+describe('ShellModel Move To merges two folders of the same name', () => {
+  it('moves everything across, keeps both of a taken name, and removes the emptied folder', async () => {
+    const store = new MemoryStore('N', {
+      'a/f/one.md': 'one',
+      'a/f/same.md': 'mine',
+      'a/f/.hidden': 'h',
+      'a/f/sub/deep.md': 'deep',
+      'f/same.md': 'theirs',
+      'f/sub/other.md': 'other',
+    });
+    const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
+    const m = new ShellModel();
+    m.session.set(nb);
+    const tab = await nb.openTab('a/f/one.md');
+
+    const moving = m.moveTo('a/f', '');
+    await vi.waitFor(() => expect(m.overlay.value?.kind).toBe('confirm'));
+    const o = m.overlay.value;
+    if (o?.kind !== 'confirm') throw new Error('no confirm');
+    expect(o.options.buttons.map((b) => b.label)).toEqual(['Cancel', 'Rename…', 'Merge']);
+    o.done('merge');
+    await moving;
+
+    const text = async (p: string) => new TextDecoder().decode((await store.read(p)).bytes);
+    expect(await text('f/one.md')).toBe('one');
+    expect(await text('f/same.md')).toBe('theirs');
+    expect(await text('f/same 2.md')).toBe('mine');
+    expect(await text('f/.hidden')).toBe('h');
+    expect(await text('f/sub/deep.md')).toBe('deep');
+    expect(await text('f/sub/other.md')).toBe('other');
+    expect(findNode(nb.tree.peek(), 'a/f')).toBeNull();
+    expect(tab?.path.peek()).toBe('f/one.md');
+    expect(nb.notice.peek()?.text).toBe(
+      'Merged the two “f” folders. Its name was taken, so one moved item is now “same 2.md”.',
+    );
+    m.session.set(null);
+  });
+
+  it('offers only Rename when one of the two is a file', async () => {
+    const store = new MemoryStore('N', { 'a/f/x.md': '', f: '' });
+    const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
+    const m = new ShellModel();
+    m.session.set(nb);
+    const moving = m.moveTo('a/f', '');
+    await vi.waitFor(() => expect(m.overlay.value?.kind).toBe('confirm'));
+    const o = m.overlay.value;
+    if (o?.kind !== 'confirm') throw new Error('no confirm');
+    expect(o.options.buttons.map((b) => b.label)).toEqual(['Cancel', 'Rename…']);
+    o.done('cancel');
+    await moving;
+    m.session.set(null);
+  });
+});
+
 describe('ShellModel pinned tabs', () => {
   it('leaves pinned tabs open on Close Other and Close All', async () => {
     const store = new MemoryStore('N', { 'a.md': '', 'b.md': '', 'c.md': '' });

@@ -21,6 +21,7 @@ import {
   mimeOf,
   parentOf,
   rebase,
+  uniqueName,
 } from '../platform/paths.ts';
 import { indentUnit, type PrefsStorage } from './settings.ts';
 import { NotebookSettings } from './notebookSettings.ts';
@@ -1000,27 +1001,8 @@ export class Notebook {
       if (to === null) return null;
       if (to === from) return { from, to, movedFiles: [] };
       if (this.taken(to, `“${baseName(to)}” already exists there.`)) return null;
-      const node = findNode(this.tree.peek(), from);
-      const movedFiles = !node ? [] : node.kind === 'file' ? [from] : allFiles(node).map((f) => f.path);
-      // Saves already writing to the old path, and a refresh's reads there, land first; later ones wait for
-      // the lock (see writeTab and refresh).
-      await Promise.all([
-        ...this.tabs.peek().flatMap((t) => (isWithin(t.path.peek(), from) ? [this.writeDone.get(t)] : [])),
-        ...[...this.readsOut].flatMap((r) => (isWithin(r.path, from) ? [r.done] : [])),
-      ]);
-      try {
-        await this.store.move(from, to);
-      } catch (e) {
-        this.report(e);
-        return null;
-      }
-      this.moves.push({ from, to });
-      if (this.moves.length > MOVES_KEPT) this.moves.shift();
-      const moved = this.tabs.value.filter((t) => isWithin(t.path.value, from));
-      for (const t of moved) t.path.value = rebase(t.path.value, from, to);
-      this.tabs.value = [...this.tabs.value];
-      await Promise.all(moved.map((t) => this.adoptMovedVersion(t)));
-      this.afterMove(from, to);
+      const movedFiles = await this.moveNow(from, to);
+      if (!movedFiles) return null;
       // Before the lock goes, so the next move finds this one's paths in the tree.
       await this.reloadTree();
       return { from, to, movedFiles };
@@ -1029,6 +1011,94 @@ export class Notebook {
     const { from, to, movedFiles } = done;
     if (from !== to) await this.relinkPictures(from, to, movedFiles);
     return to;
+  }
+
+  /**
+   * Move `from` to `to` in the store, holding the lock: wait for saves and reads there, then bring the tabs and
+   * the notebook's lists along. The tree is left for the caller to reload. Null when the store refused (said).
+   */
+  private async moveNow(from: string, to: string): Promise<string[] | null> {
+    const node = findNode(this.tree.peek(), from);
+    const movedFiles = !node ? [] : node.kind === 'file' ? [from] : allFiles(node).map((f) => f.path);
+    // Saves already writing to the old path, and a refresh's reads there, land first; later ones wait for
+    // the lock (see writeTab and refresh).
+    await Promise.all([
+      ...this.tabs.peek().flatMap((t) => (isWithin(t.path.peek(), from) ? [this.writeDone.get(t)] : [])),
+      ...[...this.readsOut].flatMap((r) => (isWithin(r.path, from) ? [r.done] : [])),
+    ]);
+    try {
+      await this.store.move(from, to);
+    } catch (e) {
+      this.report(e);
+      return null;
+    }
+    this.moves.push({ from, to });
+    if (this.moves.length > MOVES_KEPT) this.moves.shift();
+    const moved = this.tabs.value.filter((t) => isWithin(t.path.value, from));
+    for (const t of moved) t.path.value = rebase(t.path.value, from, to);
+    this.tabs.value = [...this.tabs.value];
+    await Promise.all(moved.map((t) => this.adoptMovedVersion(t)));
+    this.afterMove(from, to);
+    return movedFiles;
+  }
+
+  /**
+   * Merge the folder `path` into the same-named folder in `dir` (PRD §6.1, Move To): everything in it moves
+   * across, hidden files too. Folders that are in both merge the same way; a file whose name is taken there
+   * keeps both, the moved one under the next free name (“a 2.md”). Nothing is overwritten. The emptied
+   * folder is removed. Returns the merged folder and the moved items that got new names, or null when
+   * nothing was merged.
+   */
+  async merge(path: string, dir: string): Promise<{ into: string; renamed: string[] } | null> {
+    if (this.disposed) return null;
+    const done = await this.exclusive(async () => {
+      if (this.disposed) return null;
+      const from = this.follow(path);
+      const into = joinPath(this.follow(dir), baseName(from));
+      const tree = this.tree.peek();
+      if (findNode(tree, from)?.kind !== 'dir' || findNode(tree, into)?.kind !== 'dir') {
+        this.notify('error', `“${baseName(from)}” can’t be merged there any more.`);
+        return null;
+      }
+      if (from === into || isWithin(into, from) || isWithin(from, into)) return null;
+      const moves: { from: string; to: string; files: string[] }[] = [];
+      const renamed: string[] = [];
+      const walk = async (src: string, dst: string): Promise<boolean> => {
+        const have = new Map((await this.store.list(dst)).map((e) => [e.name, e]));
+        for (const e of await this.store.list(src)) {
+          const there = have.get(e.name);
+          if (there?.kind === 'dir' && e.kind === 'dir') {
+            if (!(await walk(e.path, there.path))) return false;
+            continue;
+          }
+          const name = there ? uniqueName(e.name, new Set(have.keys())) : e.name;
+          const to = joinPath(dst, name);
+          const files = await this.moveNow(e.path, to);
+          if (!files) return false;
+          have.set(name, { ...e, path: to, name });
+          moves.push({ from: e.path, to, files });
+          if (there) renamed.push(to);
+        }
+        if ((await this.store.list(src)).length === 0) await this.store.remove(src);
+        return true;
+      };
+      try {
+        if (await walk(from, into)) {
+          // What pointed at the merged folder (open folders, the selection, the Library) now points here.
+          this.moves.push({ from, to: into });
+          if (this.moves.length > MOVES_KEPT) this.moves.shift();
+          this.afterMove(from, into);
+        }
+      } catch (e) {
+        this.report(e);
+      }
+      // Before the lock goes, so the next move finds the merged paths in the tree.
+      await this.reloadTree();
+      return { into, renamed, moves };
+    });
+    if (!done) return null;
+    for (const m of done.moves) await this.relinkPictures(m.from, m.to, m.files);
+    return { into: done.into, renamed: done.renamed };
   }
 
   /** Paths the notebook keeps (recent, pinned, the Library's folder, open folders, the selection) follow a move. */
