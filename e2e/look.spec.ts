@@ -23,4 +23,18 @@ test.describe('Two layouts', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page).toHaveScreenshot('library-dark.png');
   });
+
+  test('⇧⌘T brings back the tab closed last, in its place', async ({ page }) => {
+    await openNote(page, 'welcome');
+    await openNote(page, 'empty');
+    const tabs = page.getByRole('tablist', { name: 'Open notes' }).getByRole('tab');
+    await expect(tabs).toHaveCount(2);
+    await tabs.first().click();
+    await page.keyboard.press('ControlOrMeta+KeyW');
+    await expect(tabs).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+Shift+KeyT');
+    await expect(tabs).toHaveCount(2);
+    await expect(tabs.first()).toHaveAttribute('aria-selected', 'true');
+    await expect(tabs.first()).toContainText('Welcome');
+  });
 });

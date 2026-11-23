@@ -217,6 +217,7 @@ export class ShellModel {
       this.layout.value,
       this.showTabBar.value,
       nb?.tabs.value,
+      nb?.closed.value,
       nb?.selected.value,
       nb?.pinned.value,
       nb?.sidebarCollapsed.value,
@@ -1646,6 +1647,22 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       run: async (target) => {
         const t = tabOf(target);
         if (t) await m.closeTab(t);
+      },
+    },
+    {
+      id: 'shell.reopenClosedTab',
+      title: 'Reopen Closed Tab',
+      description: 'Bring back the tab closed last, where it was.',
+      group: 'File',
+      shortcut: 'mod+shift+t',
+      icon: 'rotate-ccw',
+      global: true,
+      enabled: () => (nb()?.closed.value.length ?? 0) > 0,
+      run: async () => {
+        const n = nb();
+        if (!n) return;
+        if (!(await n.reopenClosedTab())) n.notify('info', 'The closed tabs’ files aren’t there any more.');
+        else if (n.active.peek()?.state) m.focusEditor();
       },
     },
     {

@@ -441,3 +441,46 @@ describe('Notebook saving to a store that has no versions', () => {
     await expect(store.read('a.md')).rejects.toThrow();
   });
 });
+
+describe('Notebook.reopenClosedTab', () => {
+  it('brings tabs back latest first, where they were, pinned and in their view', async () => {
+    const store = new MemoryStore('N', { 'a.md': 'aaa', 'b.md': 'bbb', 'c.md': 'ccc', 'gone.md': '' });
+    const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
+    const [a, b] = [await nb.openFile('a.md'), await nb.openFile('b.md')];
+    await nb.openFile('c.md');
+    nb.setTabPinned(b!, true);
+    b!.state!.mode.value = 'raw';
+    b!.state!.select(2);
+    nb.closeTab(b!);
+    nb.closeTab(a!);
+    const gone = await nb.openFile('gone.md');
+    nb.closeTab(gone!);
+    await nb.remove('gone.md');
+    const names = () => nb.tabs.peek().map((t) => t.path.peek());
+
+    expect(await nb.reopenClosedTab()).toBe(true);
+    expect(names()).toEqual(['a.md', 'c.md']);
+    expect(nb.active.peek()?.path.peek()).toBe('a.md');
+    expect(await nb.reopenClosedTab()).toBe(true);
+    const back = nb.active.peek()!;
+    expect([
+      back.path.peek(),
+      back.pinned.peek(),
+      back.state?.mode.peek(),
+      back.state?.selection.peek().caret,
+    ]).toEqual(['b.md', true, 'raw', 2]);
+    expect(names()).toEqual(['b.md', 'a.md', 'c.md']);
+    expect(await nb.reopenClosedTab()).toBe(false);
+    nb.dispose();
+  });
+
+  it('follows a closed tab’s file when it moves', async () => {
+    const store = new MemoryStore('N', { 'a.md': '', 'f/b.md': '' });
+    const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
+    nb.closeTab((await nb.openFile('a.md'))!);
+    await nb.move('a.md', 'f');
+    expect(await nb.reopenClosedTab()).toBe(true);
+    expect(nb.active.peek()?.path.peek()).toBe('f/a.md');
+    nb.dispose();
+  });
+});

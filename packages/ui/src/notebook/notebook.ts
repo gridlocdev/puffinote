@@ -6,6 +6,7 @@ import { NoteMetaCache } from './noteMeta.ts';
 import { NotebookSearch } from './search.ts';
 import { NotebookTransfer } from './transfer.ts';
 import { Tab, type TabConflict } from './tab.ts';
+import type { ViewMode } from '../editor/reveal.ts';
 import {
   ConflictError,
   NotFoundError,
@@ -122,6 +123,18 @@ export interface NotebookOptions {
  * signals for the shell to draw. All file changes go through here so tabs, the tree and the recent list stay
  * reconciled with the folder.
  */
+/** How many closed tabs Reopen Closed Tab can bring back. */
+const CLOSED_KEPT = 20;
+
+/** A tab that was closed, as Reopen Closed Tab brings it back. */
+export interface ClosedTab {
+  readonly path: string;
+  readonly index: number;
+  readonly pinned: boolean;
+  readonly mode: ViewMode | null;
+  readonly caret: number | null;
+}
+
 export class Notebook {
   readonly store: NotebookStore;
   readonly tree = signal<TreeNode>(emptyTree);
@@ -710,17 +723,58 @@ export class Notebook {
     if (tab) this.touchRecent(tab.path.value);
   }
 
+  /**
+   * Tabs closed in this window, latest last, for Reopen Closed Tab (PRD §7): where each was in the strip, and
+   * whether it was pinned. A file deleted since is passed over when reopening.
+   */
+  readonly closed = signal<readonly ClosedTab[]>([]);
+
   /** Close `tab`, discarding unsaved edits: the shell asks first. */
   closeTab(tab: Tab): void {
     const tabs = this.tabs.value;
     const i = tabs.indexOf(tab);
     if (i < 0) return;
+    this.closed.value = [
+      ...this.closed.value.filter((c) => c.path !== tab.path.peek()),
+      {
+        path: tab.path.peek(),
+        index: i,
+        pinned: tab.pinned.peek(),
+        mode: tab.state?.mode.peek() ?? null,
+        caret: tab.state?.selection.peek().caret ?? null,
+      },
+    ].slice(-CLOSED_KEPT);
     // Its edits are thrown away with it, but a recovered copy nobody answered yet is kept for next time.
     if (!tab.recovered.peek()) this.options.recovery?.remove(tab.path.peek());
     const next = tabs.filter((t) => t !== tab);
     this.tabs.value = next;
     if (this.active.value === tab) this.active.value = next[Math.min(i, next.length - 1)] ?? null;
     tab.dispose();
+  }
+
+  /**
+   * Bring back the tab closed last (⇧⌘T) where it was in the strip, pinned if it was, in the view it had, with
+   * the caret where it was. Files deleted or already open again since are skipped. False when none is left.
+   */
+  async reopenClosedTab(): Promise<boolean> {
+    for (;;) {
+      const list = this.closed.peek();
+      const last = list[list.length - 1];
+      if (!last) return false;
+      this.closed.value = list.slice(0, -1);
+      if (findNode(this.tree.peek(), last.path)?.kind !== 'file') continue;
+      if (this.tabs.peek().some((t) => t.path.peek() === last.path)) continue;
+      const tab = await this.openFile(last.path);
+      if (!tab) continue;
+      this.moveTab(tab, last.index);
+      if (last.pinned) this.setTabPinned(tab, true);
+      if (tab.state) {
+        if (last.mode) tab.state.mode.value = last.mode;
+        if (last.caret !== null) tab.state.select(Math.min(last.caret, tab.state.document.length));
+      }
+      this.activate(tab);
+      return true;
+    }
   }
 
   /** Step the active tab by `delta`, wrapping. */
@@ -1103,6 +1157,11 @@ export class Notebook {
 
   /** Paths the notebook keeps (recent, pinned, the Library's folder, open folders, the selection) follow a move. */
   private afterMove(from: string, to: string): void {
+    if (this.closed.value.some((c) => isWithin(c.path, from))) {
+      this.closed.value = this.closed.value.map((c) =>
+        isWithin(c.path, from) ? { ...c, path: rebase(c.path, from, to) } : c,
+      );
+    }
     this.recent.value = this.recent.value.map((p) => (isWithin(p, from) ? rebase(p, from, to) : p));
     if (this.pinned.value.some((p) => isWithin(p, from))) {
       this.pinned.value = this.pinned.value.map((p) => (isWithin(p, from) ? rebase(p, from, to) : p));
