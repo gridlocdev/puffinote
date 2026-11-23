@@ -951,13 +951,20 @@ export function quoteEdit(doc: TextDocument, sel: Selection): Edit | null {
 export function listEdit(doc: TextDocument, sel: Selection, kind: 'unordered' | 'ordered'): Edit | null {
   const [a, b] = selectedLines(doc, sel);
   const lines = nonBlank(doc, a, b);
-  const all = lines.every((i) => parseLinePrefix(doc.getLineText(i)).list === kind);
+  // A task isn't a plain bullet: ⌘. on `- [ ] x` makes it `- x`, not `[ ] x`.
+  const all = lines.every((i) => {
+    const p = parseLinePrefix(doc.getLineText(i));
+    return p.list === kind && !(kind === 'unordered' && p.hasTask);
+  });
   let n = 0;
   const edit = spliceLines(doc, sel, a, b, (text, i) => {
     if (!lines.includes(i)) return null;
     const p = parseLinePrefix(text);
-    const remove = p.hasList ? p.afterMarker - p.markerStart : 0;
-    if (all) return { at: p.markerStart, remove, insert: '' };
+    const marker = p.hasList ? p.afterMarker - p.markerStart : 0;
+    // Taking the list off a task takes its box too, so no stray `[ ]` is left as text.
+    const whole = p.hasTask ? p.length - p.markerStart : marker;
+    if (all) return { at: p.markerStart, remove: whole, insert: '' };
+    const remove = kind === 'unordered' ? whole : marker;
     n++;
     return { at: p.markerStart, remove, insert: kind === 'ordered' ? `${n}. ` : '- ' };
   });

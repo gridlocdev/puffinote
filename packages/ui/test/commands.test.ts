@@ -368,6 +368,15 @@ describe('a new numbered item above a numbered list joins it (PRD §10.1)', () =
     expect(run('new|\n1. a\n2. b', (d, s) => listEdit(d, s, 'ordered'))).toBe('1. new|\n2. a\n3. b');
     expect(run('‹x\ny›\n1. a', (d, s) => listEdit(d, s, 'ordered'))).toBe('1. ‹x\n2. y›\n3. a');
   });
+
+  it('⌘. turns a task into a plain bullet, then takes the bullet off, never leaving a bare box', () => {
+    const bullet = (t: string) => run(t, (d, s) => listEdit(d, s, 'unordered'));
+    expect(bullet('- [ ] buy |milk')).toBe('- buy |milk');
+    expect(bullet('  - [/] half|')).toBe('  - half|');
+    expect(bullet('- buy |milk')).toBe('buy |milk');
+    expect(bullet('‹- [x] a\n- b›')).toBe('- ‹a\n- b›');
+    expect(run('1. [ ] a|', (d, s) => listEdit(d, s, 'ordered'))).toBe('a|');
+  });
 });
 
 describe('ticked tasks sink', () => {

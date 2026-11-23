@@ -72,10 +72,10 @@ test.describe('Tasks with three states', () => {
       .toContain('- [/] Sort the receipts\n- [x] Water the ferns\n- [x] Call the plumber\n');
   });
 
-  test('⌥⌘L steps every selected task, not just the first', async ({ page }) => {
+  test('⇧⌘L steps every selected task, not just the first', async ({ page }) => {
     await page.getByRole('main').getByText('Water the ferns').click();
     await page.keyboard.press('Shift+ArrowDown');
-    await page.keyboard.press('Alt+ControlOrMeta+KeyL');
+    await page.keyboard.press('Shift+ControlOrMeta+KeyL');
     await letAutosave(page);
     await expect
       .poll(() => readData('Welcome.md'))

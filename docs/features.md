@@ -10,7 +10,7 @@ Headings, emphasis, lists, quotes, tables and pictures show formatted. The Markd
 
 ## Tasks with three states
 
-A task is `[ ]` open, `[/]` in progress or `[x]` done. A click on the box completes it, and ticked tasks move below the open ones. `⌥⌘L` steps every selected task to the next state. `⌥↑` and `⌥↓` move a list item, and `⌥⌘↑` and `⌥⌘↓` move it to the top or bottom of its list.
+A task is `[ ]` open, `[/]` in progress or `[x]` done. A click on the box completes it, and ticked tasks move below the open ones. `⇧⌘L` steps every selected task to the next state, and `⌘.` turns a task back into a plain bullet. `⌥↑` and `⌥↓` move a list item, and `⌥⌘↑` and `⌥⌘↓` move it to the top or bottom of its list.
 
 ## Pictures in your notes
 
