@@ -12,6 +12,7 @@ import {
   persistStorage,
   printHtml,
   privateFolder,
+  SingleFileStore,
   webRecovery,
   type NotebookStore,
   type PrefsStorage,
@@ -222,7 +223,7 @@ export class Launcher {
     try {
       const store = await this.storeFor(r);
       if (!store) return false;
-      return await this.openStore(store, r);
+      return await this.openStore(store, { label: r.name, recovery: recentKey(r), recent: r });
     } catch (e) {
       this.reportError(e);
       return false;
@@ -259,6 +260,23 @@ export class Launcher {
     if (!this.native) return;
     const name = path.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '') || path;
     await this.open({ kind: 'native', path, name });
+  }
+
+  /**
+   * Open one Markdown file on its own (PRD §3.2): the desktop app's window for a file opened from Finder, the
+   * command line or as the default Markdown app. It isn't added to Recent Notebooks.
+   */
+  async openSingleFile(path: string): Promise<boolean> {
+    if (!this.native) return false;
+    const cut = path.search(/[\\/][^\\/]*$/);
+    const dir = path.slice(0, cut) || path.slice(0, 1);
+    const name = path.slice(cut + 1);
+    const store = new SingleFileStore(new NativeStore(this.native, dir), name);
+    if (!(await this.openStore(store, { label: name, recovery: `file:${path}` }))) return false;
+    const nb = this.model.notebook.peek();
+    if (!nb) return false;
+    await nb.openFile(name);
+    return nb.active.peek()?.path.peek() === name;
   }
 
   async openPrivate(): Promise<void> {
@@ -323,8 +341,15 @@ export class Launcher {
     else await printHtml(html);
   }
 
-  private async openStore(store: NotebookStore, r: Recent): Promise<boolean> {
-    this.opening.value = r.name;
+  /**
+   * Open `store` as the window's notebook. `recovery` keys its unsaved-edit copies; a `recent` becomes the
+   * current notebook and goes to the top of Recent Notebooks.
+   */
+  private async openStore(
+    store: NotebookStore,
+    how: { readonly label: string; readonly recovery: string; readonly recent?: Recent },
+  ): Promise<boolean> {
+    this.opening.value = how.label;
     this.error.value = null;
     const ticket = this.model.session.beginOpen();
     try {
@@ -333,9 +358,11 @@ export class Launcher {
         download,
         print: (html, name) => this.print(html, name),
         confirmOpenExternal: (name) => this.model.confirmOpenExternal(name),
-        recovery: webRecovery(recentKey(r)),
+        recovery: webRecovery(how.recovery),
       });
       if (!(await this.model.session.adopt(nb, ticket))) return false;
+      const r = how.recent;
+      if (!r) return true;
       const key = recentKey(r);
       this.current.value = key;
       this.saveRecents([r, ...this.recents.value.filter((x) => recentKey(x) !== key)]);

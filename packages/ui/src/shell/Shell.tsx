@@ -16,7 +16,7 @@ import { SettingsDialog } from './SettingsDialog.tsx';
 import { TrashDialog } from './TrashDialog.tsx';
 import { UnusedPicturesDialog } from './UnusedPicturesDialog.tsx';
 import type { ShellModel } from './shellModel.ts';
-import { RailLayout } from './RailLayout.tsx';
+import { RailLayout, SingleFileLayout } from './RailLayout.tsx';
 
 const NOTICE_MS = 6000;
 /** Title bar heights, as in shell.css; the desktop window centres its traffic lights in them. */
@@ -127,9 +127,12 @@ export function Shell(props: {
     return after(n.notice.value.action ? NOTICE_MS * 2 : NOTICE_MS, () => (n.notice.value = null));
   });
 
-  const layout = nb?.config.settings.value.layout ?? props.prefs.load().layout ?? 'rail';
+  const layout = model.host.singleFile
+    ? 'single'
+    : (nb?.config.settings.value.layout ?? props.prefs.load().layout ?? 'rail');
   const shell = (
     <div class={`pn-shell pn-layout-${layout}`}>
+      {nb && layout === 'single' && <SingleFileLayout model={model} nb={nb} />}
       {nb && layout === 'library' && <LibraryLayout model={model} nb={nb} />}
       {nb && layout === 'rail' && <RailLayout model={model} nb={nb} />}
       {!nb && (

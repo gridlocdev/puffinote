@@ -12,7 +12,7 @@ export interface CliIo {
   stderr(text: string): void;
   /** All of stdin, as bytes. */
   readStdin(): Uint8Array;
-  /** Open a notebook folder in the Puffinote app; returns the exit code. */
+  /** Open a notebook folder, or a Markdown file on its own, in the Puffinote app; returns the exit code. */
   launch(folder: string): number;
 }
 

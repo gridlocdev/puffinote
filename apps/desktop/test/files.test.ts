@@ -18,6 +18,7 @@ import { CONFLICT_CHANGED } from '../src/bridge.ts';
 import {
   FolderGrants,
   fileVersion,
+  docArgs,
   folderArgs,
   isAppUrl,
   isOpenableDocument,
@@ -27,6 +28,7 @@ import {
   readWithMtime,
   sameVersion,
   saveFile,
+  SingleFileAccess,
   watchTree,
   withFileLock,
 } from '../src/files.ts';
@@ -178,6 +180,33 @@ describe('folderArgs', () => {
     await mkdir(path.join(dir, 'arg'), { recursive: true });
     await writeFile(path.join(dir, 'file.md'), '');
     expect(folderArgs(['--flag', 'arg', 'file.md', 'missing'], dir)).toEqual([path.join(dir, 'arg')]);
+  });
+});
+
+describe('docArgs', () => {
+  it('keeps existing Markdown files, resolved against the working directory', async () => {
+    await mkdir(path.join(dir, 'arg.md'), { recursive: true });
+    await writeFile(path.join(dir, 'Note.MD'), '');
+    await writeFile(path.join(dir, 'pic.png'), '');
+    expect(docArgs(['--flag', 'arg.md', 'Note.MD', 'pic.png', 'missing.md'], dir)).toEqual([
+      path.join(dir, 'Note.MD'),
+    ]);
+  });
+});
+
+describe('SingleFileAccess', () => {
+  it('writes only its file and reads its folder, not a link out of it', async () => {
+    const home = path.join(dir, 'single');
+    await mkdir(path.join(home, 'pics'), { recursive: true });
+    await writeFile(path.join(home, 'Note.md'), '');
+    await symlink(os.tmpdir(), path.join(home, 'out'));
+    const access = new SingleFileAccess(path.join(home, 'Note.md'));
+    expect(access.writes(path.join(home, 'Note.md'))).toBe(true);
+    expect(access.writes(path.join(home, 'Other.md'))).toBe(false);
+    expect(access.writes('Note.md')).toBe(false);
+    expect(await access.reads(path.join(home, 'pics', 'a.png'))).toBe(true);
+    expect(await access.reads(path.join(home, 'out', 'x.png'))).toBe(false);
+    expect(await access.reads(path.join(dir, 'file.md'))).toBe(false);
   });
 });
 

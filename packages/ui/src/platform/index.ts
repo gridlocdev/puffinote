@@ -10,6 +10,7 @@ export {
   type WriteOptions,
 } from './notebookStore.ts';
 export { MemoryStore } from './memoryStore.ts';
+export { SingleFileStore } from './singleFileStore.ts';
 export { BrowserStore, persistStorage, privateFolder } from './browserStore.ts';
 export { AuthError, NasClient, type NasInfo, NasStore, type NasRoot } from './nasStore.ts';
 export {

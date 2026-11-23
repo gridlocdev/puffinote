@@ -38,7 +38,7 @@ The code cites this document as `PRD §n`. If you renumber a section, update tho
 | --- | --- | --- |
 | Web | The browser's origin-private folder (every browser; no folders from disk) | Re-read the tree when the window gets focus |
 | NAS | Folders named in `PUFFINOTE_ROOTS` on the server, browsed from the welcome screen | ETags; re-read the tree on focus |
-| Desktop | Any folder on disk: the open dialog, the Dock, `puffinote <folder>`, or Recent | A folder watcher in the main process; re-read the tree on focus too |
+| Desktop | Any folder on disk: the open dialog, the Dock, `puffinote <folder>`, or Recent; a Markdown file on its own (§3.2) | A folder watcher in the main process; re-read the tree on focus too |
 
 - **The desktop window** opens where it was when it last closed: its size, place and whether it was maximized, in `window-state.json` in the app's user-data folder. If that place is no longer on any screen (a display was unplugged), the window opens centred on the screen the pointer is on; one partly off its screen is moved fully onto it and shrunk to fit. The first time, it fills the usable part of the screen the pointer is on. A headless run (`PUFFINOTE_HEADLESS=1`) neither reads nor writes it.
 - **One build serves all three.** The page detects at runtime whether it is in Electron, served by the NAS server, or a plain page. There is no build flag.
@@ -55,6 +55,17 @@ The desktop app checks GitHub for a newer release. It never downloads or install
 - **Check for Updates…** (the app menu on macOS, Help elsewhere) checks at once (or, while the automatic check is running, right after it) and always answers: a newer version, "up to date", or why it couldn't check. It shows a skipped version too.
 - **Check for updates automatically** is a checkbox in the dialog. The choice, the skipped version and the time of the last check live in `updates.json` in the app's user data folder, not in the notebook settings.
 - A development build (`just desktop`) and a headless one never check on their own; `PUFFINOTE_NO_UPDATE_CHECK=1` turns the automatic check off too.
+
+### 3.2 One Markdown file on its own (desktop)
+
+The desktop app can open a single Markdown file (`.md`, `.markdown`, `.mdown`, `.mkd`) without its folder, as a text editor would.
+
+- **Ways in:** double-click it in Finder or Explorer with Puffinote as the default app for Markdown (the app registers the extensions as an Editor; choose it in Get Info › Open with › Change All, or Windows' Open with), drop it on the Dock icon, or run `puffinote Note.md`. A folder named the same ways still opens as a notebook.
+- **Its own window.** Each file opens in a window of its own, page-sized in the middle of the screen, each further one a step down and right. Opening a file that already has a window brings that window to the front. Launched for files alone, the app opens only their windows, not the last notebook. A single-file window never takes over the notebook window, and a folder opened later goes to the notebook window.
+- **Just that file.** The window shows the note and its status bar: no rail, sidebar or tabs. The notebook commands (new note or folder, Quick Open, rename, delete, Move To, trash, tabs, the sidebar panels, Open Notebook…) are hidden, and Close Tab becomes Close Window (⌘W), asking about unsaved changes first. Saving, Revert, find and replace, export, zoom and Settings work as in a notebook.
+- **Touches nothing else.** The main process lets the window write only that file and read only inside its folder (the pictures the note shows). Puffinote keeps no `.puffinote` folder beside the file: the window's session and the This Notebook settings last only while it is open. A pasted picture can't be saved next to the note, so it is refused with "This window edits only “Note.md”." Recovery copies of unsaved edits are kept as for a notebook, keyed by the file's path.
+- **Outside changes** to the file show as in a notebook: the window watches the file's folder (not the folders inside it) and reports the file alone.
+- The file isn't added to Recent Notebooks; the OS's recent documents list has it.
 
 ## 4. Principles
 

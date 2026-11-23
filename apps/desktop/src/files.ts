@@ -32,6 +32,58 @@ export function folderArgs(argv: readonly string[], cwd: string): string[] {
     });
 }
 
+/** The extensions of the Markdown files Puffinote opens on their own (and is the default app for). */
+export const MARKDOWN_EXTENSIONS = ['md', 'markdown', 'mdown', 'mkd'] as const;
+
+/** Is `p` named like a Markdown file? */
+export function isMarkdownName(p: string): boolean {
+  return (MARKDOWN_EXTENSIONS as readonly string[]).includes(path.extname(p).slice(1).toLowerCase());
+}
+
+/**
+ * Markdown files named on a command line (`puffinote Notes.md`) or opened from the OS (Finder, Explorer, as
+ * the default app), made absolute against the directory it ran in. Only files that exist.
+ */
+export function docArgs(argv: readonly string[], cwd: string): string[] {
+  return argv
+    .filter((a) => !a.startsWith('-') && isMarkdownName(a))
+    .map((a) => path.resolve(cwd, a))
+    .filter((p) => {
+      try {
+        return statSync(p).isFile();
+      } catch {
+        return false;
+      }
+    });
+}
+
+/**
+ * What a window that edits one Markdown file may touch (PRD §3.2): that file itself, read and written, and
+ * the files in its folder read-only (pictures the note shows), also after following symlinks.
+ */
+export class SingleFileAccess {
+  readonly file: string;
+  readonly folder: string;
+  readonly #near: FolderGrants;
+
+  constructor(file: string) {
+    this.file = path.resolve(file);
+    this.folder = path.dirname(this.file);
+    this.#near = new FolderGrants(null);
+    this.#near.grant(this.folder);
+  }
+
+  /** May the window save `p`? Only the file itself. */
+  writes(p: unknown): p is string {
+    return typeof p === 'string' && path.isAbsolute(p) && path.resolve(p) === this.file;
+  }
+
+  /** May the window read `p`? The file, or anything inside its folder. */
+  reads(p: unknown): Promise<boolean> {
+    return this.writes(p) ? Promise.resolve(true) : this.#near.allows(p);
+  }
+}
+
 /**
  * A file's version for conflict checks: its mtime, size and inode. The mtime alone can't tell a write from
  * another app on a disk with coarse times (one second, or two on FAT), and an atomic save there brings a new
@@ -164,13 +216,14 @@ export async function readWithMtime(
  * absolute paths that changed; our own temp files are left out. A steady stream of events (a sync tool, a
  * build writing into the folder) still reports every `maxWaitMs`. If the watcher fails (too many open files,
  * the folder renamed), it is started again after `retryMs` and the whole folder is reported as changed,
- * since events were missed.
+ * since events were missed. `recursive: false` watches the folder's own entries only (a single-file window,
+ * whose folder may be a big one like Downloads).
  */
 export function watchTree(
   root: string,
   onChange: (paths: string[]) => void,
   delayMs = 200,
-  { maxWaitMs = 2000, retryMs = 2000 } = {},
+  { maxWaitMs = 2000, retryMs = 2000, recursive = true } = {},
 ): () => void {
   let timer: NodeJS.Timeout | null = null;
   let firstPending = 0;
@@ -197,7 +250,7 @@ export function watchTree(
     retry = null;
     if (stopped) return;
     try {
-      watcher = watch(root, { recursive: true }, (_event, filename) => {
+      watcher = watch(root, { recursive }, (_event, filename) => {
         const name = filename?.toString() ?? '';
         if (TEMP_FILE.test(path.basename(name))) return;
         note(name ? path.join(root, name) : root);
@@ -246,6 +299,8 @@ export class FolderGrants {
     this.#file = file;
     this.#limit = limit;
     this.#writing = new Promise((resolve) => (this.#loaded = resolve));
+    // Kept in memory only: nothing to load first.
+    if (file === null) this.#loaded();
   }
 
   async load(): Promise<void> {

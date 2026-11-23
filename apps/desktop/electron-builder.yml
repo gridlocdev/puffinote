@@ -11,6 +11,14 @@ files:
 asar: true
 # One naming scheme on every system: Puffinote-1.0.0-mac-arm64.dmg, Puffinote-1.0.0-win-x64.exe, …
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+# Puffinote can be the default app for Markdown files; each opens in a window that edits just that file.
+fileAssociations:
+  - ext: [md, markdown, mdown, mkd]
+    name: Markdown Document
+    description: Markdown document
+    mimeType: text/markdown
+    role: Editor
+    rank: Alternate
 mac:
   category: public.app-category.productivity
   target: [dmg, zip]

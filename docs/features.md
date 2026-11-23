@@ -37,4 +37,4 @@ Puffinote stores each notebook's settings in a `.puffinote` folder inside the no
 
 ## Desktop, browser and NAS
 
-The same app runs in all three. The desktop app opens any folder on disk and watches it for changes. In a browser it keeps notes in the browser's private storage; try it at [gridloc.dev/apps/puffinote](https://gridloc.dev/apps/puffinote/). On a NAS, a small server shows the folders you choose to any browser on your network. See [Getting started](getting-started.md) for each one.
+The same app runs in all three. The desktop app opens any folder on disk and watches it for changes. It can also be your default app for Markdown files: a file opened from Finder, Explorer or `puffinote Note.md` gets a window that edits just that file. In a browser it keeps notes in the browser's private storage; try it at [gridloc.dev/apps/puffinote](https://gridloc.dev/apps/puffinote/). On a NAS, a small server shows the folders you choose to any browser on your network. See [Getting started](getting-started.md) for each one.

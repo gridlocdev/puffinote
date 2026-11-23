@@ -113,6 +113,57 @@ export interface ShellHost {
   readonly titleBar?: boolean;
   /** Centre the window's own buttons (the macOS traffic lights) in a title bar this tall. */
   readonly setTitleBarHeight?: (height: number) => void;
+  /**
+   * The window edits one Markdown file on its own (PRD §3.2): no sidebar or tabs, the notebook commands are
+   * hidden, and Close Tab (⌘W) closes the window.
+   */
+  readonly singleFile?: boolean;
+}
+
+/** Commands about a notebook's files, folders and tabs: hidden in a single-file window. */
+const NOTEBOOK_ONLY = new Set([
+  'shell.quickOpen',
+  'shell.newNote',
+  'shell.newFolder',
+  'shell.saveAll',
+  'shell.reopenClosedTab',
+  'shell.pinTab',
+  'shell.closeOtherTabs',
+  'shell.closeAllTabs',
+  'shell.rename',
+  'shell.delete',
+  'shell.deleteNote',
+  'shell.moveTo',
+  'shell.openFile',
+  'shell.pinToTop',
+  'shell.showTrash',
+  'shell.emptyTrash',
+  'shell.unusedPictures',
+  'shell.downloadNotebook',
+  'shell.revealActive',
+  'shell.refresh',
+  'shell.nextTab',
+  'shell.previousTab',
+  'shell.focusTree',
+  'shell.importNotes',
+  'shell.openNotebook',
+  'view.toggleSidebar',
+  'view.toggleTabBar',
+]);
+
+/** A command as a single-file window offers it: notebook ones hidden, Close Tab closing the window. */
+function forSingleFile(s: CommandSpec): CommandSpec {
+  if (NOTEBOOK_ONLY.has(s.id) || (s.id.startsWith('view.sidebar.') && s.id !== 'view.sidebar.settings'))
+    return { ...s, hidden: true, enabled: () => false };
+  if (s.id === 'shell.closeTab')
+    return {
+      ...s,
+      title: 'Close Window',
+      description: 'Close this window, asking first about unsaved changes.',
+      enabled: () => true,
+      run: () => globalThis.close(),
+    };
+  return s;
 }
 
 /** The editor's zoom range and step (1 is 100%), as in Cellestra. */
@@ -229,7 +280,8 @@ export class ShellModel {
 
   constructor(host: ShellHost = {}) {
     this.host = host;
-    const shell = [...shellCommandSpecs(this), ...this.pictureCommandSpecs()];
+    const all = [...shellCommandSpecs(this), ...this.pictureCommandSpecs()];
+    const shell = host.singleFile ? all.map(forSingleFile) : all;
     this.shellIds = new Set(shell.map((s) => s.id));
     this.shellCatalog = new CommandCatalog(shell);
     const editor = markdownCommandSpecs({

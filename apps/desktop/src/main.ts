@@ -24,6 +24,7 @@ import {
   type NativeMenuItem,
 } from './bridge.ts';
 import {
+  docArgs,
   FolderGrants,
   fileVersion,
   folderArgs,
@@ -35,6 +36,7 @@ import {
   readWithMtime,
   sameVersion,
   saveFile,
+  SingleFileAccess,
   watchTree,
 } from './files.ts';
 import { htmlToPdf } from './pdf.ts';
@@ -81,6 +83,10 @@ interface WindowState {
   /** The renderer crashed or was killed: nothing is left to ask about unsaved changes. */
   rendererGone: boolean;
   unresponsive: boolean;
+  /** A window that edits one Markdown file (PRD §3.2): what it may touch. Null for a notebook window. */
+  single: SingleFileAccess | null;
+  /** The menu bar the page last sent, put back when the window comes to the front. */
+  menu: readonly NativeMenuItem[] | null;
 }
 const windows = new Map<number, WindowState>();
 /** Notebook folders the renderer may touch: picked in a dialog, opened by the OS, or opened before. */
@@ -101,8 +107,11 @@ function grantAll(paths: readonly string[]): string[] {
   return [...paths];
 }
 
+const launchArgs = process.argv.slice(app.isPackaged ? 1 : 2);
 /** Folders asked for before a window was ready (macOS open-file at launch, argv). */
-const pendingOpen: string[] = grantAll(folderArgs(process.argv.slice(app.isPackaged ? 1 : 2), process.cwd()));
+const pendingOpen: string[] = grantAll(folderArgs(launchArgs, process.cwd()));
+/** Markdown files asked for before the app was ready, each to open in a window of its own. */
+const pendingFiles: string[] = docArgs(launchArgs, process.cwd());
 
 function stopWatching(state: WindowState): void {
   state.stopWatch?.();
@@ -124,22 +133,68 @@ const MIN_SIZE = { width: 560, height: 400 };
 
 /** Remember `win`'s place, unless this is a headless run (which must not move the user's window). */
 function rememberWindow(win: BrowserWindow): void {
-  if (headless || win.isDestroyed() || win.isMinimized()) return;
+  if (headless || win.isDestroyed() || win.isMinimized() || windows.get(win.id)?.single) return;
   const b = win.getNormalBounds();
   lastWindow = { x: b.x, y: b.y, width: b.width, height: b.height, maximized: win.isMaximized() };
   void saveWindow(windowFile, lastWindow).catch(() => undefined);
 }
 
-function createWindow(): BrowserWindow {
+/** The window that edits `file` on its own, if one is open. */
+function fileWindow(file: string): BrowserWindow | null {
+  for (const w of BrowserWindow.getAllWindows()) if (windows.get(w.id)?.single?.file === file) return w;
+  return null;
+}
+
+/** The first notebook window (not one editing a single file). */
+function notebookWindow(): BrowserWindow | null {
+  return BrowserWindow.getAllWindows().find((w) => !windows.get(w.id)?.single) ?? null;
+}
+
+/**
+ * Where a single-file window goes: a page-sized window in the middle of the screen the pointer is on, each
+ * further one a step down and right so they don't hide each other.
+ */
+function placeFileWindow(): { x: number; y: number; width: number; height: number; maximized: boolean } {
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const width = Math.min(860, area.width);
+  const height = Math.min(900, area.height);
+  const step = 28 * ([...windows.values()].filter((s) => s.single).length % 8);
+  const x = area.x + Math.max(0, Math.round((area.width - width) / 2) + step - 84);
+  const y = area.y + Math.max(0, Math.round((area.height - height) / 2) + step - 84);
+  return {
+    x: Math.min(x, area.x + area.width - width),
+    y: Math.min(y, area.y + area.height - height),
+    width,
+    height,
+    maximized: false,
+  };
+}
+
+/** Bring up the window that edits `file` on its own, opening one if there is none (PRD §3.2). */
+function openFile(file: string): void {
+  const open = fileWindow(file);
+  if (open) {
+    if (open.isMinimized()) open.restore();
+    open.focus();
+    return;
+  }
+  app.addRecentDocument(file);
+  createWindow(file);
+}
+
+/** A notebook window, or with `file` one that edits that Markdown file on its own. */
+function createWindow(file: string | null = null): BrowserWindow {
   // Where it last was, kept on a screen still attached; the first time, fill the usable part of the screen the
   // pointer is on: below the menu bar, clear of the Dock or taskbar.
   const fallback = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const placed = placeWindow(
-    headless ? null : lastWindow,
-    screen.getAllDisplays().map((d) => d.workArea),
-    fallback,
-    MIN_SIZE,
-  );
+  const placed = file
+    ? placeFileWindow()
+    : placeWindow(
+        headless ? null : lastWindow,
+        screen.getAllDisplays().map((d) => d.workArea),
+        fallback,
+        MIN_SIZE,
+      );
   const { x, y, width, height } = placed;
   const win = new BrowserWindow({
     x,
@@ -171,6 +226,8 @@ function createWindow(): BrowserWindow {
     closeTimer: null,
     rendererGone: false,
     unresponsive: false,
+    single: file ? new SingleFileAccess(file) : null,
+    menu: null,
   };
   windows.set(win.id, state);
 
@@ -208,6 +265,9 @@ function createWindow(): BrowserWindow {
     if (state.closeTimer) clearTimeout(state.closeTimer);
     windows.delete(win.id);
   });
+  win.on('focus', () => {
+    if (state.menu) applyMenu(win, state.menu);
+  });
   win.on('unresponsive', () => (state.unresponsive = true));
   win.on('responsive', () => (state.unresponsive = false));
   win.webContents.on('render-process-gone', (_e, details) => {
@@ -235,10 +295,12 @@ function createWindow(): BrowserWindow {
     if (/^(https?|mailto):/i.test(url)) shell.openExternal(url).catch(logFailure('shell.openExternal'));
   });
   win.webContents.on('did-finish-load', () => {
+    if (state.single) return;
     for (const p of pendingOpen.splice(0)) win.webContents.send(Channels.openFolder, p);
   });
 
-  win.loadURL('app://puffinote/index.html').catch(logFailure('win.loadURL'));
+  const page = file ? `index.html?file=${encodeURIComponent(path.resolve(file))}` : 'index.html';
+  win.loadURL(`app://puffinote/${page}`).catch(logFailure('win.loadURL'));
   return win;
 }
 
@@ -304,9 +366,29 @@ function forbidden(): never {
   throw new Error('Forbidden');
 }
 
-/** Throw unless the request is from our page and `p` lies inside a granted notebook folder. */
-async function guard(e: IpcEvent, p: unknown): Promise<string> {
-  if (!trusted(e) || !(await grants.allows(p))) forbidden();
+/** The single-file access of the window that sent `e`, or null for a notebook window. */
+function singleOf(e: IpcEvent): SingleFileAccess | null {
+  const win = fromEvent(e);
+  return (win && windows.get(win.id)?.single) ?? null;
+}
+
+/**
+ * Throw unless the request is from our page and may touch `p`: in a notebook window, a path inside a granted
+ * notebook folder. A single-file window may `write` only its file, `read` its folder, and change nothing else.
+ */
+async function guard(
+  e: IpcEvent,
+  p: unknown,
+  access: 'read' | 'write' | 'change' = 'change',
+): Promise<string> {
+  if (!trusted(e)) forbidden();
+  const single = singleOf(e);
+  const ok = !single
+    ? await grants.allows(p)
+    : access === 'read'
+      ? await single.reads(p)
+      : access === 'write' && single.writes(p);
+  if (!ok) forbidden();
   return path.resolve(p as string);
 }
 
@@ -351,8 +433,10 @@ async function writeNative(
   expected: string | null,
   force: boolean,
   create: boolean,
+  single: SingleFileAccess | null,
 ): Promise<string> {
-  const version = await saveFile(p, bytes, { expected, force, create, allows: (q) => grants.allows(q) });
+  const allows = (q: string) => (single ? Promise.resolve(single.writes(q)) : grants.allows(q));
+  const version = await saveFile(p, bytes, { expected, force, create, allows });
   knownVersion.set(p, version);
   return version;
 }
@@ -380,6 +464,46 @@ function toTemplate(items: readonly NativeMenuItem[], win: BrowserWindow): MenuI
   });
 }
 
+/**
+ * Show the menu bar `win`'s page sent: the app's menu bar on macOS, the window's own elsewhere. Commands go
+ * to `win`.
+ */
+function applyMenu(win: BrowserWindow, items: readonly NativeMenuItem[]): void {
+  if (win.isDestroyed()) return;
+  const template = toTemplate(items, win);
+  const updates: MenuItemConstructorOptions = {
+    label: 'Check for Updates…',
+    click: () => {
+      updateChecks.request(true).catch(logFailure('updateChecks.request'));
+    },
+  };
+  if (process.platform === 'darwin') {
+    template.unshift({
+      label: app.name,
+      submenu: [
+        { role: 'about' },
+        updates,
+        { type: 'separator' },
+        { role: 'services' },
+        { type: 'separator' },
+        { role: 'hide' },
+        { role: 'hideOthers' },
+        { role: 'unhide' },
+        { type: 'separator' },
+        { role: 'quit' },
+      ],
+    });
+  } else {
+    let help = template.find((m) => m.label === 'Help');
+    if (!help) template.push((help = { label: 'Help', submenu: [] }));
+    const sub = Array.isArray(help.submenu) ? help.submenu : [];
+    help.submenu = [...sub, ...(sub.length > 0 ? [{ type: 'separator' as const }] : []), updates];
+  }
+  const menu = Menu.buildFromTemplate(template);
+  if (process.platform === 'darwin') Menu.setApplicationMenu(menu);
+  else win.setMenu(menu);
+}
+
 function registerIpc(): void {
   ipcMain.handle(Channels.pickFolder, async (e) => {
     if (!trusted(e)) forbidden();
@@ -405,6 +529,17 @@ function registerIpc(): void {
   });
   ipcMain.handle(Channels.list, async (e, dir: unknown) => {
     if (!trusted(e)) forbidden();
+    const single = singleOf(e);
+    if (single) {
+      // Its folder, showing the file alone.
+      if (typeof dir !== 'string' || path.resolve(dir) !== single.folder) forbidden();
+      const name = path.basename(single.file);
+      return asResult(async () =>
+        (await listDir(single.folder, (p) => single.reads(p))).filter(
+          (x) => x.name === name && x.kind === 'file',
+        ),
+      );
+    }
     // Listing a notebook's own folder is how one opens: a folder not granted yet gets asked about.
     await allowFolder(fromEvent(e), dir);
     const folder = path.resolve(dir as string);
@@ -413,7 +548,7 @@ function registerIpc(): void {
     );
   });
   ipcMain.handle(Channels.read, async (e, p: unknown) => {
-    const file = await guard(e, p);
+    const file = await guard(e, p, 'read');
     // One handle for the mtime and the bytes, so an external write can't slip between them and hand the
     // renderer old text under the new version (its next save would then overwrite that write).
     return asResult(() => readWithMtime(file).catch((err: unknown) => notFound(err, file)));
@@ -421,7 +556,7 @@ function registerIpc(): void {
   ipcMain.handle(
     Channels.write,
     async (e, p: unknown, bytes: unknown, expected: unknown, force: unknown, create: unknown) => {
-      const file = await guard(e, p);
+      const file = await guard(e, p, 'write');
       if (!(bytes instanceof Uint8Array)) forbidden();
       return asResult(() =>
         writeNative(
@@ -430,6 +565,7 @@ function registerIpc(): void {
           typeof expected === 'string' ? expected : null,
           force === true,
           create === true,
+          singleOf(e),
         ),
       );
     },
@@ -455,10 +591,10 @@ function registerIpc(): void {
     await shell.trashItem(target);
   });
   ipcMain.handle(Channels.reveal, async (e, p: unknown) => {
-    shell.showItemInFolder(await guard(e, p));
+    shell.showItemInFolder(await guard(e, p, 'read'));
   });
   ipcMain.handle(Channels.openExternal, async (e, p: unknown) => {
-    const target = await guard(e, p);
+    const target = await guard(e, p, 'read');
     // Never launch an app or script from a notebook: show it in the file manager instead.
     if (!(await isOpenableDocument(target))) return shell.showItemInFolder(target);
     const error = await shell.openPath(target);
@@ -478,10 +614,16 @@ function registerIpc(): void {
     const state = win && windows.get(win.id);
     if (!win || !state || !trusted(e)) return;
     stopWatching(state);
-    if (!grants.isRoot(root)) return;
-    app.addRecentDocument(root);
+    const single = state.single;
+    if (single) {
+      // Its own folder, not the folders inside, and only the file reported.
+      if (typeof root !== 'string' || path.resolve(root) !== single.folder) return;
+    } else {
+      if (!grants.isRoot(root)) return;
+      app.addRecentDocument(root);
+    }
     state.watchRoot = root;
-    state.stopWatch = watchTree(root, (paths) => {
+    const report = (paths: string[]) => {
       Promise.all(
         paths.map(async (p) => {
           const known = knownVersion.get(p);
@@ -498,7 +640,10 @@ function registerIpc(): void {
           if (out.length > 0 && !win.isDestroyed()) win.webContents.send(Channels.changed, out);
         })
         .catch(logFailure('Promise.all'));
-    });
+    };
+    state.stopWatch = single
+      ? watchTree(root, (paths) => report(paths.filter((p) => p === single.file)), 200, { recursive: false })
+      : watchTree(root, report);
   });
   ipcMain.on(Channels.setTitle, (e, title: unknown, dirty: unknown) => {
     const win = fromEvent(e);
@@ -516,37 +661,12 @@ function registerIpc(): void {
   });
   ipcMain.on(Channels.setMenu, (e, items: readonly NativeMenuItem[]) => {
     const win = fromEvent(e);
-    if (!win || !trusted(e) || !Array.isArray(items)) return;
-    const template = toTemplate(items, win);
-    const updates: MenuItemConstructorOptions = {
-      label: 'Check for Updates…',
-      click: () => {
-        updateChecks.request(true).catch(logFailure('updateChecks.request'));
-      },
-    };
-    if (process.platform === 'darwin') {
-      template.unshift({
-        label: app.name,
-        submenu: [
-          { role: 'about' },
-          updates,
-          { type: 'separator' },
-          { role: 'services' },
-          { type: 'separator' },
-          { role: 'hide' },
-          { role: 'hideOthers' },
-          { role: 'unhide' },
-          { type: 'separator' },
-          { role: 'quit' },
-        ],
-      });
-    } else {
-      let help = template.find((m) => m.label === 'Help');
-      if (!help) template.push((help = { label: 'Help', submenu: [] }));
-      const sub = Array.isArray(help.submenu) ? help.submenu : [];
-      help.submenu = [...sub, ...(sub.length > 0 ? [{ type: 'separator' as const }] : []), updates];
-    }
-    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+    const state = win && windows.get(win.id);
+    if (!win || !state || !trusted(e) || !Array.isArray(items)) return;
+    state.menu = items;
+    // The menu bar is the app's: it follows the window in front, and each window puts its own back on focus.
+    const front = BrowserWindow.getFocusedWindow();
+    if (!front || front === win) applyMenu(win, items);
   });
   ipcMain.on(Channels.closeAck, (e) => {
     const win = fromEvent(e);
@@ -569,9 +689,9 @@ function registerIpc(): void {
   });
 }
 
-/** Open folders in the first window, or remember them until one has loaded. */
+/** Open folders in the first notebook window, or remember them until one has loaded. */
 function openInWindow(paths: readonly string[]): void {
-  const win = BrowserWindow.getAllWindows()[0];
+  const win = notebookWindow();
   if (win && !win.webContents.isLoading()) {
     for (const p of paths) win.webContents.send(Channels.openFolder, p);
     return;
@@ -580,14 +700,26 @@ function openInWindow(paths: readonly string[]): void {
   if (!win && app.isReady()) createWindow();
 }
 
+/** Markdown files open in windows of their own; before the app is ready they wait for it. */
+function openFiles(files: readonly string[]): void {
+  if (!app.isReady()) pendingFiles.push(...files);
+  else for (const f of files) openFile(f);
+}
+
+// A folder or a Markdown file from Finder, the Dock, or Puffinote as the default app.
 app.on('open-file', (e, p) => {
   e.preventDefault();
-  openInWindow(grantAll(folderArgs([p], process.cwd())));
+  const files = docArgs([p], process.cwd());
+  if (files.length > 0) openFiles(files);
+  else openInWindow(grantAll(folderArgs([p], process.cwd())));
 });
 
 app.on('second-instance', (_e, argv, workingDirectory) => {
-  const folders = grantAll(folderArgs(argv.slice(1), workingDirectory));
-  const win = BrowserWindow.getAllWindows()[0];
+  const args = argv.slice(1);
+  const files = docArgs(args, workingDirectory);
+  if (files.length > 0) return openFiles(files);
+  const folders = grantAll(folderArgs(args, workingDirectory));
+  const win = notebookWindow();
   if (win) {
     if (win.isMinimized()) win.restore();
     win.focus();
@@ -668,6 +800,13 @@ async function autoCheckForUpdates(): Promise<void> {
   }, 5000);
 }
 
+/** May a page load `file` (a picture in a note)? Inside a notebook, or beside a file open on its own. */
+async function mayLoad(file: string): Promise<boolean> {
+  if (await grants.allows(file)) return true;
+  for (const s of windows.values()) if (s.single && (await s.single.reads(file))) return true;
+  return false;
+}
+
 /** `pnfile://local/Users/me/Notes/pic.png` → the absolute path, on macOS/Linux and Windows. */
 function fileFromUrl(url: string): string {
   const pathname = decodeURIComponent(new URL(url).pathname);
@@ -686,13 +825,16 @@ app
     });
     protocol.handle(FILE_SCHEME, async (req) => {
       const file = fileFromUrl(req.url);
-      if (!(await grants.allows(file))) return new Response('Forbidden', { status: 403 });
+      if (!(await mayLoad(file))) return new Response('Forbidden', { status: 403 });
       return net.fetch(pathToFileURL(file).toString());
     });
     registerIpc();
     await grants.load();
     lastWindow = await loadSavedWindow(windowFile);
-    createWindow();
+    // Opened for Markdown files alone (double-clicked in Finder, `puffinote Note.md`): just their windows.
+    const files = pendingFiles.splice(0);
+    if (files.length === 0 || pendingOpen.length > 0) createWindow();
+    for (const f of files) openFile(f);
     autoCheckForUpdates().catch(logFailure('autoCheckForUpdates'));
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

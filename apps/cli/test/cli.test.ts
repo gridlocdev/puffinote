@@ -284,9 +284,10 @@ describe('the root command', () => {
     expect(run(['--version']).out).toBe('1.2.3\n');
   });
 
-  it('opens a folder in the app, and a file by the folder it is in', () => {
+  it('opens a folder in the app, a Markdown file on its own, and another file by its folder', () => {
     expect(run([nb]).launched).toEqual([nb]);
-    expect(run([at('Sub', 'Deep', 'deep.md')]).launched).toEqual([at('Sub', 'Deep')]);
+    expect(run([at('Sub', 'Deep', 'deep.md')]).launched).toEqual([at('Sub', 'Deep', 'deep.md')]);
+    expect(run([at('image.png')]).launched).toEqual([nb]);
     const missing = run([at('nope')]);
     expect(missing.exit).toBe(1);
     expect(missing.launched).toEqual([]);

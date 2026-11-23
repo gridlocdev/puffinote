@@ -28,6 +28,19 @@ export function RailLayout({ model, nb }: { readonly model: ShellModel; readonly
   );
 }
 
+/** A window that edits one Markdown file on its own (PRD §3.2): the note and its status bar, nothing else. */
+export function SingleFileLayout({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
+  const tab = nb.active.value;
+  return (
+    <main class="pn-shell-main">
+      <div class="pn-document">
+        {tab ? <Document key={tab.id} model={model} nb={nb} tab={tab} /> : <EmptyNotebook model={model} />}
+      </div>
+      <StatusBar model={model} nb={nb} tab={tab} />
+    </main>
+  );
+}
+
 /** A command's title and its keys, for a button's tooltip. */
 export function tip(model: ShellModel, id: string): string {
   const c = model.menuCatalog.get(id);

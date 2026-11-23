@@ -115,6 +115,7 @@ export {
   persistStorage,
   printHtml,
   privateFolder,
+  SingleFileStore,
   type PuffinoteNative,
   type StoreCapabilities,
   type StoreKind,

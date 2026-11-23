@@ -16,16 +16,21 @@ import { Welcome } from './Welcome.tsx';
 import './welcome.css';
 
 const host = await Launcher.detect();
+/** The desktop app opens a Markdown file on its own in a window of its own (PRD §3.2). */
+const singleFile = host.native ? new URLSearchParams(location.search).get('file') : null;
 const model = new ShellModel({
+  singleFile: singleFile !== null,
   // The desktop app brings the folder dialog straight up; a NAS shows the server's folders on the welcome
   // screen. A plain browser has only its own notebook, so the command is hidden there.
-  openNotebook: host.native
-    ? (): void => {
-        launcher.openFolder().catch(launcher.reportError);
-      }
-    : host.kind === 'nas'
-      ? (): void => launcher.close()
-      : undefined,
+  openNotebook: singleFile
+    ? undefined
+    : host.native
+      ? (): void => {
+          launcher.openFolder().catch(launcher.reportError);
+        }
+      : host.kind === 'nas'
+        ? (): void => launcher.close()
+        : undefined,
   // The file dialog needs a click in the page; the desktop menu bar can't give it one, and Finder is there.
   pickFiles: host.native ? undefined : pickImportFiles,
   recentNotebooks: (): RecentNotebook[] =>
@@ -45,9 +50,13 @@ document.documentElement.dataset.host = host.kind;
 const app = document.getElementById('app')!;
 app.replaceChildren(); // index.html's "Starting Puffinote…", shown until the script got this far
 render(<Shell model={model} prefs={localPrefs} welcome={<Welcome launcher={launcher} />} />, app);
-// Before start, so a folder passed at launch opens instead of the last notebook.
-host.native?.onOpenFolder((path) => launcher.requestFolder(path));
-await launcher.start();
+if (singleFile !== null) {
+  await launcher.openSingleFile(singleFile);
+} else {
+  // Before start, so a folder passed at launch opens instead of the last notebook.
+  host.native?.onOpenFolder((path) => launcher.requestFolder(path));
+  await launcher.start();
+}
 // Dev-only handle for poking at the app from the console.
 if (import.meta.env.DEV) Object.assign(globalThis, { puffinote: { model, launcher } });
 
