@@ -115,7 +115,7 @@ just install-desktop      # macOS: package and install into /Applications
 ```
 
 - The package is signed ad hoc so it runs on Apple silicon. Swap the identity in `apps/desktop/electron-builder.yml` for a Developer ID to distribute it.
-- `just install-desktop` moves an existing copy to the Trash first. If the installed app is running, a macOS dialog asks to quit it; Quit and Install quits it the normal way (notes save first), and Cancel stops the install. It registers the installed copy with Launch Services, so `puffinote <folder>` and `puffinote <file.md>` open it, and it can be picked as the default app for Markdown files.
+- `just install-desktop` moves an existing copy to the Trash first. If the installed app is running, a macOS dialog asks to quit it; Install and Restart quits it the normal way (notes save first), installs and opens it again, and Cancel stops the install. It registers the installed copy with Launch Services, so `puffinote <folder>` and `puffinote <file.md>` open it, and it can be picked as the default app for Markdown files.
 
 ### The app icon
 

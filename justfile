@@ -93,10 +93,11 @@ install-desktop: package-desktop-dir
     built=$(ls -d "{{ release }}"/mac*/"{{ app_name }}.app" | head -1)
     # Anchored, so a shell command that merely mentions the path does not count.
     running() { pgrep -f "^$target/Contents/MacOS/" >/dev/null; }
+    restart=""
     if running; then
       # Ask in a native dialog; Cancel (or Escape) makes osascript fail, and the install stops.
       if ! osascript >/dev/null 2>&1 <<'APPLESCRIPT'
-    display dialog "{{ app_name }} is running. Quit it so the new version can be installed? Your notes are saved first." with title "Install {{ app_name }}" buttons {"Cancel", "Quit and Install"} default button "Quit and Install" cancel button "Cancel" with icon caution
+    display dialog "{{ app_name }} is running. Quit it, install the new version and open it again? Your notes are saved first." with title "Install {{ app_name }}" buttons {"Cancel", "Install and Restart"} default button "Install and Restart" cancel button "Cancel" with icon caution
     APPLESCRIPT
       then
         echo "Not installed: {{ app_name }} is still running." >&2
@@ -110,6 +111,7 @@ install-desktop: package-desktop-dir
         exit 1
       fi
       echo "Quit {{ app_name }}."
+      restart=1
     fi
     trashed=""
     if [ -d "$target" ]; then
@@ -124,6 +126,10 @@ install-desktop: package-desktop-dir
     if [ -n "$trashed" ]; then "$lsregister" -u "$trashed" 2>/dev/null || true; fi
     "$lsregister" -f "$target"
     echo "Installed $target"
+    if [ -n "$restart" ]; then
+      open "$target"
+      echo "Reopened {{ app_name }}."
+    fi
 
 # Render the app icon (apps/desktop/assets/icon.svg) into apps/desktop/build. Needs Inkscape; commit the results.
 [group('build')]
