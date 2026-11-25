@@ -14,6 +14,7 @@
 | Show or hide the sidebar     | `⌘\`                     | `Ctrl+\`                              |
 | Focus the file tree / editor | `⌥⌘S` / `⌥⌘E`            | `Ctrl+Alt+S` / `Ctrl+Alt+E`           |
 | Settings                     | `⌘,`                     | `Ctrl+,`                              |
+| Keyboard shortcuts           | `⇧⌘/`                    | `Ctrl+Shift+/`                        |
 | Bold / italic / inline code  | `⌘B` / `⌘I` / `⌘E`       | `Ctrl+B` / `Ctrl+I` / `Ctrl+E`        |
 | Heading 1–6 / paragraph      | `⌘1`–`⌘6` / `⌘0`         | `Ctrl+1`–`Ctrl+6` / `Ctrl+0`          |
 | Toggle a checkbox            | `⌘L`                     | `Ctrl+L`                              |

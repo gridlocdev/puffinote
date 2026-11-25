@@ -1,6 +1,7 @@
-import { after } from '../schedule.ts';
+import { after, type Cancel } from '../schedule.ts';
 import { computed, effect, signal } from '@preact/signals';
 import { CommandCatalog, type Command, type CommandSpec, type CommandTarget } from '../commands/command.ts';
+import { listenForKeys, type FoundKey } from '../commands/keyLookup.ts';
 import { formatShortcut, isMac, parseShortcut } from '../commands/shortcut.ts';
 import { outlineOf } from '@puffinote/markdown';
 import { removeRangeEdit } from '../editor/commands.ts';
@@ -69,6 +70,7 @@ export type Overlay =
   | { readonly kind: 'quickOpen' }
   | { readonly kind: 'moveTo'; readonly path: string }
   | { readonly kind: 'settings' }
+  | { readonly kind: 'shortcuts' }
   | { readonly kind: 'unusedPictures'; readonly paths: readonly string[] }
   | { readonly kind: 'trash'; readonly items: readonly TrashItem[] }
   | { readonly kind: 'prompt'; readonly options: PromptOptions; readonly done: (v: string | null) => void }
@@ -294,7 +296,9 @@ export class ShellModel {
     this.menuCatalog = new CommandCatalog([...shell, ...editor]);
     // A question someone waits on (Save changes?, a name) takes no commands, from keys, menus or the palette:
     // answer it first.
-    this.shellCatalog.gate = this.menuCatalog.gate = () => !this.asking;
+    // Nor do they run while Keyboard Shortcuts listens for a key to look up: a menu bar shortcut only shows its
+    // command then.
+    this.shellCatalog.gate = this.menuCatalog.gate = () => !this.asking && !this.keyLookup.peek().listening;
     // The preview's offsets belong to the note it was opened from: another note in front closes it.
     effect(() => {
       const tab = this.activeTab.value;
@@ -324,17 +328,56 @@ export class ShellModel {
       this.returnFocus = el instanceof HTMLElement && el !== document.body ? el : null;
       this.returnFocus?.blur();
     }
+    if (previous?.kind === 'shortcuts' && overlay !== previous) {
+      this.stopKeyLookup();
+      this.keyLookup.value = { listening: false, found: null };
+    }
     this.overlay.value = overlay;
     if (previous && previous !== overlay) cancelDialog(previous);
   }
 
   close(): void {
     const previous = this.overlay.peek();
+    // However the dialog closes, it lets go of the keyboard.
+    this.stopKeyLookup();
+    this.keyLookup.value = { listening: false, found: null };
     this.overlay.value = null;
     const el = this.returnFocus;
     this.returnFocus = null;
     if (previous) cancelDialog(previous);
     if (el?.isConnected) el.focus({ preventScroll: true });
+  }
+
+  /**
+   * Keyboard Shortcuts' Press a Key (PRD §8.3): whether it is listening, and the last key it looked up. While it
+   * listens, keys and the menu bar look commands up instead of running them.
+   */
+  readonly keyLookup = signal<{ readonly listening: boolean; readonly found: FoundKey | null }>({
+    listening: false,
+    found: null,
+  });
+  private stopListening: Cancel | null = null;
+
+  /** Start Press a Key, or stop it if it is listening. */
+  toggleKeyLookup(): void {
+    if (this.stopListening) return this.stopKeyLookup();
+    this.keyLookup.value = { listening: true, found: null };
+    this.stopListening = listenForKeys(
+      this.menuCatalog,
+      (found) => (this.keyLookup.value = { listening: true, found }),
+      () => {
+        this.stopListening = null;
+        this.keyLookup.value = { ...this.keyLookup.peek(), listening: false };
+      },
+    );
+  }
+
+  /** Stop Press a Key, keeping the last key it found on show. */
+  stopKeyLookup(): void {
+    this.stopListening?.();
+    this.stopListening = null;
+    if (this.keyLookup.peek().listening)
+      this.keyLookup.value = { ...this.keyLookup.peek(), listening: false };
   }
 
   /** Whether a prompt or confirm is up: a question someone is waiting on. */
@@ -2026,6 +2069,18 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       keywords: 'preferences options',
       global: true,
       run: () => m.open({ kind: 'settings' }),
+    },
+    {
+      id: 'help.shortcuts',
+      title: 'Keyboard Shortcuts',
+      description: 'List every keyboard shortcut, or press one to see which command it runs.',
+      group: 'Help',
+      // ⌘/ is Numbered List.
+      shortcut: 'mod+shift+/',
+      icon: 'keyboard',
+      keywords: 'keys hotkeys keybindings controls help',
+      global: true,
+      run: () => m.open({ kind: 'shortcuts' }),
     },
   ];
   if (m.host.pickFiles) {

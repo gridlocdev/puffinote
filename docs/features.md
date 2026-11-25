@@ -25,7 +25,7 @@ The **Layout** setting picks one of two layouts:
 
 ## Finding things
 
-`⌘O` opens any file by name. The sidebar searches every note, filters the tree by name, and outlines the open note. `⌘K` opens the command menu, which lists every command with its shortcut, and everything works from the keyboard. See [Controls](controls.md) for every shortcut.
+`⌘O` opens any file by name. The sidebar searches every note, filters the tree by name, and outlines the open note. `⌘K` opens the command menu, which lists every command with its shortcut, and everything works from the keyboard. Keyboard Shortcuts (`⇧⌘/`, or the Help menu) lists them all, and Press a Key shows which command any shortcut runs. See [Controls](controls.md) for every shortcut.
 
 ## Keeping up with the folder
 

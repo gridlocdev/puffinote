@@ -128,6 +128,24 @@ export class CommandCatalog {
   }
 
   /**
+   * Every command a key event matches, by any of its chords, best match first (see `matchRank`), then catalog
+   * order: what Keyboard Shortcuts shows for a pressed key. Unlike `forEvent` it ignores where the focus is.
+   */
+  allForEvent(e: ShortcutEvent, mac = isMac): Command[] {
+    if (isComposingKey(e)) return [];
+    const ranked: [Command, number][] = [];
+    for (const c of this.all) {
+      let best = Infinity;
+      for (const k of [c.shortcutKey, ...c.alternateKeys]) {
+        const rank = k ? matchRank(k, e, mac) : 0;
+        if (rank > 0) best = Math.min(best, rank);
+      }
+      if (best < Infinity) ranked.push([c, best]);
+    }
+    return ranked.sort((a, b) => a[1] - b[1]).map(([c]) => c);
+  }
+
+  /**
    * Palette search. Spaces in the query are ignored, so "insertrow" and "ins row" both find
    * Insert Row. Best first: the title starts with the query, then contains it, then the query
    * appears in the group, keywords, or description (or each typed word does), then the title

@@ -56,6 +56,10 @@ const BREAKS = new Set([
  */
 export function nativeMenu(catalog: CommandCatalog, mac = isMac): NativeMenuItem[] {
   const menus: NativeMenuItem[] = [];
+  // Window comes before Help, as in every Mac app.
+  const windowMenu: NativeMenuItem = mac
+    ? { role: 'windowMenu' }
+    : { label: 'Window', submenu: [{ role: 'minimize' }] };
   for (const group of MENU_ORDER) {
     const items: NativeMenuItem[] = [];
     const inGroup = catalog.all.filter((c) => c.group === group);
@@ -71,8 +75,8 @@ export function nativeMenu(catalog: CommandCatalog, mac = isMac): NativeMenuItem
       });
       if (c.id === CLIPBOARD_AFTER) items.push(...CLIPBOARD);
     }
+    if (group === 'Help') menus.push(windowMenu);
     if (items.length > 0) menus.push({ label: group, submenu: items });
   }
-  menus.push(mac ? { role: 'windowMenu' } : { label: 'Window', submenu: [{ role: 'minimize' }] });
   return menus;
 }

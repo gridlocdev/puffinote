@@ -134,6 +134,48 @@ export function matchRank(s: Shortcut, e: ShortcutEvent, mac = isMac): number {
   return (NAMES[k] ?? k) === s.key && e.shiftKey === s.shift ? 1 : 0;
 }
 
+/** Keys that only modify another: pressed alone they are not a shortcut yet. */
+const MODIFIER_KEYS = new Set([
+  'Meta',
+  'Control',
+  'Alt',
+  'AltGraph',
+  'Shift',
+  'CapsLock',
+  'Fn',
+  'OS',
+  'Super',
+  'Hyper',
+]);
+
+/**
+ * The shortcut a key event pressed, written the way the catalog writes one, so it can be shown (Keyboard
+ * Shortcuts' "Press a Key"). Shifted punctuation is the unshifted key with shift (⇧/ for `?`), and a key that
+ * typed no ASCII character goes by its physical key, as `matchRank` does. Null for a modifier on its own.
+ */
+export function eventShortcut(e: ShortcutEvent, mac = isMac): Shortcut | null {
+  if (MODIFIER_KEYS.has(e.key)) return null;
+  let key: string;
+  if (/^[\x21-\x7e]$/.test(e.key)) {
+    const ch = e.key.toLowerCase();
+    key = e.shiftKey ? (UNSHIFTED[ch] ?? ch) : ch;
+  } else if (([...e.key].length === 1 && e.key !== ' ') || e.key === 'Dead' || e.key === 'Unidentified') {
+    if (/^Key[A-Z]$/.test(e.code)) key = e.code.slice(3).toLowerCase();
+    else if (/^Digit\d$/.test(e.code)) key = e.code.slice(5);
+    else key = PUNCTUATION[e.code] ?? (e.code || e.key).toLowerCase();
+  } else {
+    const k = e.key.toLowerCase();
+    key = NAMES[k] ?? k;
+  }
+  return {
+    key,
+    mod: mac ? e.metaKey : e.ctrlKey,
+    shift: e.shiftKey,
+    alt: e.altKey,
+    ctrl: mac ? e.ctrlKey : false,
+  };
+}
+
 export function matches(s: Shortcut, e: ShortcutEvent, mac = isMac): boolean {
   return matchRank(s, e, mac) > 0;
 }

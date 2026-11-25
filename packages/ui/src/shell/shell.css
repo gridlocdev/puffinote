@@ -1158,7 +1158,8 @@
 
 .pn-banner button,
 .pn-empty-actions button,
-.pn-dialog-actions button {
+.pn-dialog-actions button,
+.pn-shortcuts-find button {
   padding: 4px 12px;
   border: 1px solid var(--pn-border);
   border-radius: 6px;
@@ -1167,7 +1168,8 @@
 }
 
 .pn-banner button:hover,
-.pn-empty-actions button:hover {
+.pn-empty-actions button:hover,
+.pn-shortcuts-find button[aria-pressed='false']:hover {
   background: var(--pn-hover);
 }
 
@@ -1375,6 +1377,7 @@
 }
 
 .pn-field input,
+.pn-shortcuts-find input,
 .pn-setting select,
 .pn-setting input[type='text'] {
   padding: 6px 8px;
@@ -1769,4 +1772,82 @@
 
 .pn-window .pn-preview-tools {
   -webkit-app-region: no-drag;
+}
+
+/* ----- Keyboard Shortcuts (PRD §8.3) ----- */
+
+.pn-shortcuts {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.pn-shortcuts-find {
+  display: flex;
+  gap: 8px;
+}
+
+.pn-shortcuts-find input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pn-shortcuts-find button[aria-pressed='true'] {
+  background: var(--pn-accent);
+  border-color: var(--pn-accent);
+  color: var(--pn-on-accent);
+}
+
+.pn-shortcuts-status {
+  min-height: 1.4em;
+  margin: 8px 0 0;
+}
+
+.pn-shortcuts-status:empty {
+  display: none;
+}
+
+.pn-shortcuts-status kbd {
+  margin-left: 0;
+  color: inherit;
+  font-weight: 600;
+}
+
+.pn-shortcuts-list {
+  max-height: 55vh;
+  margin-top: 4px;
+  overflow-y: auto;
+}
+
+.pn-shortcuts-list h3 {
+  margin: 12px 0 4px;
+  color: var(--pn-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pn-shortcuts-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pn-shortcuts-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 6px;
+  border-radius: 4px;
+}
+
+.pn-shortcuts-list li.pn-shortcuts-hit {
+  background: var(--pn-accent-tint);
+}
+
+.pn-shortcuts-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pn-shortcuts-none {
+  color: var(--pn-muted);
 }

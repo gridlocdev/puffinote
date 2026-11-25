@@ -13,6 +13,7 @@ import { LibraryLayout } from './LibraryLayout.tsx';
 import { CommandMenu, MoveToPopup, QuickOpen } from './ListPopup.tsx';
 import { baseName } from '../platform/paths.ts';
 import { SettingsDialog } from './SettingsDialog.tsx';
+import { ShortcutsDialog } from './ShortcutsDialog.tsx';
 import { TrashDialog } from './TrashDialog.tsx';
 import { UnusedPicturesDialog } from './UnusedPicturesDialog.tsx';
 import type { ShellModel } from './shellModel.ts';
@@ -196,6 +197,8 @@ function Overlays({ model, prefs }: { readonly model: ShellModel; readonly prefs
       ) : null;
     case 'settings':
       return <SettingsDialog nb={nb} prefs={prefs} onClose={close} />;
+    case 'shortcuts':
+      return <ShortcutsDialog model={model} onClose={close} />;
     case 'unusedPictures':
       return nb ? <UnusedPicturesDialog nb={nb} paths={o.paths} onClose={close} /> : null;
     case 'trash':

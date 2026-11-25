@@ -195,7 +195,7 @@ Type part of a file name to open it. Ranking: names that start with the query, t
 
 - **One catalog.** Every command has an id, a title, a group, an optional shortcut, and `enabled`/`active` predicates. The command menu, the shortcuts, the context menus and the Electron menu bar all read it.
 - **The command menu (⌘K)** filters the catalog as you type. Recent commands come first while the query is empty. A disabled command still shows, dimmed, and does nothing.
-- Ids start with `shell.`, `view.`, `edit.`, `format.` or `insert.`.
+- Ids start with `shell.`, `view.`, `edit.`, `format.`, `insert.` or `help.`.
 
 ### 8.2 Shortcuts
 
@@ -208,6 +208,12 @@ Type part of a file name to open it. Ranking: names that start with the query, t
 - The desktop menu bar's built-in items (clipboard, Window) never take a catalog shortcut. On Windows and Linux the Window menu has Minimize only, since Electron's own Close would take Ctrl+W from Close Tab.
 - While a question is up (Save changes?, a name to type), menu-bar commands do nothing. Quitting or opening another folder still works: its own question replaces the open one, which is answered Cancel.
 - In a text field other than the note (a dialog, the filter box), editing shortcuts keep the field's own behaviour. For example, ⌘A selects the field's text.
+
+### 8.3 Keyboard Shortcuts
+
+- **Keyboard Shortcuts** (Help menu, ⇧⌘/, Ctrl+Shift+/ elsewhere; ⌘/ is Numbered List) lists every command with a shortcut, grouped in menu-bar order, with a search box over titles, descriptions and keys. It is built from the catalog, never a hand-made list. A hidden command is listed only when it works (⌘K), so a single-file window leaves out the notebook commands.
+- **Press a Key…** listens for a chord and shows it with the command or commands it runs, highlighted in the list, or "No command uses these keys". Nothing runs: the key never reaches the note, the dialog or the menu bar, and menu-bar commands do nothing while it listens.
+- It can never keep the keyboard. Esc stops listening (a second Esc closes the dialog), and so do the Stop button, closing the dialog any way, 20 seconds without a key, and any error while looking a key up.
 
 ## 9. Settings
 

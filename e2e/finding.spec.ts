@@ -46,6 +46,47 @@ test.describe('Finding things', () => {
     await expect(commandMenu(page).getByRole('option').first()).toContainText(/⌘O|Ctrl\+O/);
   });
 
+  test('Keyboard Shortcuts lists the shortcuts and names the command a pressed key runs, without running it', async ({
+    page,
+  }) => {
+    await openNote(page, 'welcome');
+    const tabs = page.getByRole('tab');
+    const open = await tabs.count();
+    await page.keyboard.press('ControlOrMeta+Shift+Slash');
+    const dialog = page.getByRole('dialog', { name: 'Keyboard Shortcuts' });
+    await expect(dialog.getByRole('searchbox', { name: 'Search shortcuts' })).toBeFocused();
+    await expect(dialog.getByRole('listitem').filter({ hasText: 'Bold' }).first()).toContainText(
+      /⌘B|Ctrl\+B/,
+    );
+
+    // Press a Key…, which reads Stop while it listens.
+    const press = dialog.locator('button[aria-pressed]');
+    await expect(press).toHaveText('Press a Key…');
+    await press.click();
+    await expect(press).toHaveText('Stop');
+    const status = dialog.getByRole('status');
+    await expect(status).toContainText('Esc stops');
+    // Close Tab is only named: the tab stays open.
+    await page.keyboard.press('ControlOrMeta+KeyW');
+    await expect(status).toContainText('Close Tab (File)');
+    await expect(tabs).toHaveCount(open);
+    await page.keyboard.press('ControlOrMeta+Shift+KeyJ');
+    await expect(status).toContainText('No command uses these keys');
+
+    // Esc stops listening and leaves the dialog open; the next Esc closes it.
+    await page.keyboard.press('Escape');
+    await expect(press).toHaveAttribute('aria-pressed', 'false');
+    await expect(dialog).toBeVisible();
+    // Listening also stops on its own after a while without a key.
+    await press.click();
+    await expect(press).toHaveAttribute('aria-pressed', 'true');
+    await page.clock.runFor(21_000);
+    await expect(press).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(editor(page)).toBeFocused();
+  });
+
   test('⌘O opens a note in a folder by part of its name', async ({ page }) => {
     await openNote(page, 'packing');
     await expect(page.getByRole('tab', { name: /Packing list/, selected: true })).toBeVisible();
