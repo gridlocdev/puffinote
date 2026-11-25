@@ -115,6 +115,7 @@ just install-desktop      # macOS: package and install into /Applications
 ```
 
 - The package is signed ad hoc so it runs on Apple silicon. Swap the identity in `apps/desktop/electron-builder.yml` for a Developer ID to distribute it.
+- Packaging flips Electron's fuses (`electronFuses` in `apps/desktop/electron-builder.yml`): the packaged app won't run as plain Node (`ELECTRON_RUN_AS_NODE`), read `NODE_OPTIONS` or take `--inspect`, and loads only its own checked `app.asar`. So Playwright can't drive the packaged app; `just e2e-desktop` drives the development build. Check them with `npx @electron/fuses read --app <path to Puffinote.app>`.
 - `just install-desktop` moves an existing copy to the Trash first. If the installed app is running, a macOS dialog asks to quit it; Install and Restart quits it the normal way (notes save first), installs and opens it again, and Cancel stops the install. It registers the installed copy with Launch Services, so `puffinote <folder>` and `puffinote <file.md>` open it, and it can be picked as the default app for Markdown files.
 
 ### The app icon

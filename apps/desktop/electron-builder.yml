@@ -9,6 +9,17 @@ files:
   # The window icon on Linux and Windows (macOS takes the bundle's icon.icns).
   - build/icon.png
 asar: true
+# Electron fuses, flipped in the packaged binary. With them off, nothing else on the computer can
+# start the signed app as a plain Node runtime (ELECTRON_RUN_AS_NODE, NODE_OPTIONS) or attach a
+# debugger (--inspect), and the app only runs the code in its own checked app.asar.
+# file:// keeps its extra privileges: PDF export loads the page it writes from a temporary file.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  resetAdHocDarwinSignature: true
 # One naming scheme on every system: Puffinote-1.0.0-mac-arm64.dmg, Puffinote-1.0.0-win-x64.exe, …
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 # Puffinote can be the default app for Markdown files; each opens in a window that edits just that file.
