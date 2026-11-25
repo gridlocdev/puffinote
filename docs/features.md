@@ -14,7 +14,7 @@ A task is `[ ]` open, `[/]` in progress or `[x]` done. A click on the box comple
 
 ## Pictures in your notes
 
-Paste or drop a picture and Puffinote saves it in the notebook and links it. Click a picture to see it full size with zoom and pan, or right-click it to rename, copy or delete it. Puffinote offers to delete pictures that no note uses any more. Pictures embedded as `![[name.png]]`, as other Markdown apps paste them, are drawn too, wherever the file is in the notebook. Copy a selection with pictures in it and the pictures go on the clipboard as pictures, with the formatted text around them, so they paste into Word, OneNote or Mail.
+Paste or drop a picture and Puffinote saves it in the notebook and links it. Click a picture to see it full size with zoom and pan, or right-click it to rename, copy or delete it. Puffinote offers to delete pictures that no note uses any more. Pictures embedded as `![[name.png]]`, as other Markdown apps paste them, are drawn too, wherever the file is in the notebook. Copy a selection with pictures in it and the pictures go on the clipboard as pictures, with the formatted text around them, so they paste into Word, OneNote or Mail. Select just a picture and Copy puts the picture itself on the clipboard, for apps that take an image. In a note a picture acts as one character: Backspace or Delete next to it removes it whole, and Shift+arrows or a drag select it whole, tinted like the text around it.
 
 ## Two layouts
 

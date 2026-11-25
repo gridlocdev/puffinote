@@ -1,4 +1,14 @@
-import { editor, expect, letAutosave, openApp, openNote, readData, runCommand, test } from './fixtures.ts';
+import {
+  editor,
+  expect,
+  letAutosave,
+  openApp,
+  openNote,
+  readData,
+  runCommand,
+  test,
+  writeData,
+} from './fixtures.ts';
 
 test.describe('Formatting as you type', () => {
   test.beforeEach(async ({ seed, page }) => {
@@ -110,6 +120,65 @@ test.describe('Pictures in your notes', () => {
     expect(box?.height).toBeCloseTo(picture?.height ?? 0, 0);
     await page.keyboard.press('ArrowDown');
     await expect(tint).toHaveCount(0);
+  });
+
+  test('Shift+arrows select past a tall picture, tinting it, and Backspace takes it whole', async ({
+    seed,
+    page,
+  }) => {
+    seed('basic');
+    writeData(
+      'tall.svg',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="teal"/></svg>',
+    );
+    writeData('Pics.md', 'First line\n\n![shot](tall.svg)\n\nAfter\n');
+    await openApp(page);
+    await openNote(page, 'pics');
+    const main = page.getByRole('main');
+    const tint = main.locator('.pn-selection-picture');
+    await main.getByText('First line', { exact: true }).click();
+    await page.keyboard.press('Home');
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowDown');
+    await expect(tint).toHaveCount(1);
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect(tint).toHaveCount(1);
+    // After the picture, Backspace takes all of its Markdown in one press.
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Backspace');
+    await expect(main.locator('[data-deco="image"]')).toHaveCount(0);
+    await letAutosave(page);
+    await expect.poll(() => readData('Pics.md')).toBe('First line\n\n\n\nAfter\n');
+  });
+
+  test('copying just a picture puts the picture on the clipboard as an image', async ({ seed, page }) => {
+    seed('basic');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openApp(page);
+    await openNote(page, 'packing');
+    const main = page.getByRole('main');
+    await main.getByText('Map of the coast').click();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+End');
+    await expect(main.locator('.pn-selection-picture')).toHaveCount(1);
+    await page.keyboard.press('ControlOrMeta+KeyC');
+    const types = () =>
+      page.evaluate(async () => {
+        const [item] = await navigator.clipboard.read().catch(() => []);
+        return item?.types.toSorted().join(' ') ?? '';
+      });
+    await expect.poll(types).toBe('image/png text/html text/plain');
+    // Pasted back into a note, it is the same link, not a second copy of the file.
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ControlOrMeta+KeyV');
+    await letAutosave(page);
+    await expect
+      .poll(() => readData('Trips/Packing list.md'))
+      .toContain('![A small orange square](square.png)\n![A small orange square](square.png)');
   });
 
   test('copying text with a picture puts the picture itself on the clipboard, not its link', async ({

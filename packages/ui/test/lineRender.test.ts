@@ -184,6 +184,12 @@ describe('concealment (PRD §10.2)', () => {
     expect(r.segments.find((s) => s.deco?.kind === 'image')?.deco?.url).toBe('pic.png');
   });
 
+  it('draws a picture as one run over its whole Markdown, so the caret lands before or after it', () => {
+    const md = 'a ![alt](pic.png) b';
+    const image = render(md, elsewhere).segments.filter((s) => s.from >= 2 && s.to <= 17);
+    expect(image.map((s) => [s.from, s.to, s.deco?.kind])).toEqual([[2, 17, 'image']]);
+  });
+
   it('conceals markers nested in emphasis with the outer node', () => {
     const md = '***~~x~~***';
     expect(visible(md, elsewhere)).toBe('x');

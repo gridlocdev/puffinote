@@ -166,9 +166,11 @@ export class EditorState {
     const doc = this.document;
     const sel = this.buffer.selection;
     const caret = sel.caret;
+    const picture = unit === 'line' ? null : this.drawnPicture(caret - 1);
     if (!isCollapsed(sel)) this.deleteSelection();
     else if (unit === 'line' && lineFrom !== null)
       this.apply(deleteRangeEdit(doc, lineFrom, caret), undefined, run);
+    else if (picture?.end === caret) this.apply(deleteRangeEdit(doc, picture.start, caret), undefined, run);
     else if (unit === 'word') this.apply(deleteRangeEdit(doc, wordLeft(doc, caret), caret), undefined, run);
     else if (this.mode.peek() !== 'raw' && this.apply(backspaceItemEdit(doc, sel), undefined, run)) return;
     else if (this.backspacePair(run)) return;
@@ -186,12 +188,27 @@ export class EditorState {
     const sel = this.buffer.selection;
     const caret = sel.caret;
     const lineEnd = unit === 'line' ? lineContentEnd(doc, doc.getPosition(caret).line) : caret;
+    const picture = unit === 'line' ? null : this.drawnPicture(caret);
     if (!isCollapsed(sel)) this.deleteSelection();
     else if (lineEnd > caret) this.apply(deleteRangeEdit(doc, caret, lineEnd), undefined, run);
+    else if (picture?.start === caret) this.apply(deleteRangeEdit(doc, caret, picture.end), undefined, run);
     else if (unit === 'word') this.apply(deleteRangeEdit(doc, caret, wordRight(doc, caret)), undefined, run);
     else if (!this.apply(joinLinesDeleteEdit(doc, caret, this.buffer.nextCaret(caret)), undefined, run)) {
       this.buffer.deleteForward();
     }
+  }
+
+  /**
+   * The picture drawn over `offset` in Rich view: its whole `![alt](url)`, which Backspace and Delete take in
+   * one press as they would one character (PRD §10.1). Null in the other views, or while View Link Text shows
+   * that picture's Markdown to edit.
+   */
+  private drawnPicture(offset: number): { start: number; end: number } | null {
+    if (this.mode.peek() !== 'live' || offset < 0 || offset >= this.document.length) return null;
+    const line = this.document.getPosition(offset).line;
+    const e = pictureExtent(this.modelValue.lineTokens(line), offset);
+    const shown = this.shownPicture.peek();
+    return e && (shown === null || shown < e.start || shown >= e.end) ? e : null;
   }
 
   /** Enter, or Shift+Enter (`soft`): continues lists, quotes and code as the caret's context asks (PRD §10.1). */

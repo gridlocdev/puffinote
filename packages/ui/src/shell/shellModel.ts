@@ -8,6 +8,7 @@ import { markdownCommandSpecs } from '../editor/editorCommands.ts';
 import type { EditorMenuPoint } from '../editor/MarkdownEditor.tsx';
 import type { EditorState } from '../editor/editorState.ts';
 import { embedRefName, isPictureToken, pictureWithUrlAt, type PictureAt } from '../editor/reveal.ts';
+import { onlyPicture } from '../editor/copy.ts';
 import { findAll, matchAt, matchFrom, replaceAllEdit, type TextRange } from '../editor/find.ts';
 import { sidebarPanels, type Notebook, type SidebarPanel } from '../notebook/notebook.ts';
 import type { Tab } from '../notebook/tab.ts';
@@ -818,10 +819,17 @@ export class ShellModel {
     const nb = this.notebook.peek();
     if (!nb || typeof ClipboardItem === 'undefined') return;
     const html = nb.transfer.copyHtml(notePath, markdown).then((h) => new Blob([h], { type: 'text/html' }));
-    const item = new ClipboardItem({
+    const types: Record<string, Blob | Promise<Blob>> = {
       'text/plain': new Blob([markdown], { type: 'text/plain' }),
       'text/html': html,
-    });
+    };
+    // A selection that is one picture also copies the picture itself, so apps that take a picture get it.
+    const ref = onlyPicture(markdown);
+    if (ref !== null) {
+      const file = this.pictureFile(ref, notePath);
+      types['image/png'] = this.picturePng(file ?? nb.pictures.resolve(notePath, ref), file !== null);
+    }
+    const item = new ClipboardItem(types);
     navigator.clipboard.write([item]).catch(() => {
       if (this.notebook.peek() === nb) {
         nb.notify('error', 'Puffinote couldn’t copy the pictures. The text was copied without them.');
@@ -873,6 +881,16 @@ export class ShellModel {
    * from the store's file URL can't be read back), or a web picture by its URL.
    */
   private async copyPicture(source: string, inNotebook: boolean): Promise<void> {
+    try {
+      const png = await this.picturePng(source, inNotebook);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    } catch {
+      this.notebook.peek()?.notify('error', 'Puffinote couldn’t copy this picture.');
+    }
+  }
+
+  /** A picture as a PNG for the clipboard: a notebook file or a web picture, drawn on a canvas. */
+  private async picturePng(source: string, inNotebook: boolean): Promise<Blob> {
     let url: string | null = null;
     try {
       const nb = this.notebook.peek();
@@ -888,12 +906,9 @@ export class ShellModel {
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
       canvas.getContext('2d')!.drawImage(img, 0, 0);
-      const png = await new Promise<Blob>((resolve, reject) =>
+      return await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no image'))), 'image/png'),
       );
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-    } catch {
-      this.notebook.peek()?.notify('error', 'Puffinote couldn’t copy this picture.');
     } finally {
       if (url) URL.revokeObjectURL(url);
     }

@@ -199,7 +199,17 @@ export function renderLine(
       .filter(Boolean)
       .join(' ');
 
-    if (concealed) {
+    if (concealed && imageNodes.has(t.node)) {
+      // A picture is one run over its whole `![alt](url)`, so a click or an arrow lands before or after it,
+      // never inside its hidden Markdown (PRD §10.2), and a selection covers it all or none of it.
+      const picture = tokens.find((u) => u.node === t.node && isPictureToken(u))!;
+      let end = e;
+      for (const u of tokens) if (u.node === t.node) end = Math.max(end, Math.min(len, u.start + u.length));
+      const text = lineText.slice(picture.start, picture.start + picture.length);
+      segments.push(seg(s, end, base, true, decorationFor(picture, text, task, imageNodes, listDepth)));
+      pos = end;
+      continue;
+    } else if (concealed) {
       segments.push(
         seg(s, e, base, true, decorationFor(t, lineText.slice(s, e), task, imageNodes, listDepth)),
       );

@@ -43,7 +43,7 @@ import { matchesBetween, type TextRange } from './find.ts';
 import { emptyMirror, mirrorFor, readInput, type InputMirror } from './hiddenInput.ts';
 import { keyAction, leavesEditor, primaryHeld, undoRunFor } from './keys.ts';
 import { carryLineCache, lineTextOf, type LineCache } from './lineCache.ts';
-import { keepReveal, lineReveal, pictureWithUrlAt, type LineReveal, type PictureAt } from './reveal.ts';
+import { keepReveal, lineReveal, pictureCovering, type LineReveal, type PictureAt } from './reveal.ts';
 
 export interface MarkdownEditorProps {
   readonly state: EditorState;
@@ -626,37 +626,42 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     goalX.current ??= box.left - origin.left;
 
     const cr = current.getBoundingClientRect();
-    // A wrapped line has more rows: step one line-height within it before leaving it.
+    // A wrapped line has more rows: step one line-height within it before leaving it. A tall picture's row
+    // isn't wrapped text: a step that lands on the same spot leaves the line instead.
     const lh = parseFloat(getComputedStyle(current).lineHeight) || box.height;
     const mid = box.top + box.height / 2;
-    let y: number;
-    if (dir > 0 && mid + lh < cr.bottom) {
-      y = mid + lh;
-    } else if (dir < 0 && mid - lh > cr.top) {
-      y = mid - lh;
-    } else {
-      const lines = rowIndex.current.rows;
-      let i = (rowIndex.current.rowOfLine[caretLine] ?? lines.indexOf(current)) + dir;
-      while (i >= 0 && i < lines.length && lines[i]!.getBoundingClientRect().height === 0) i += dir;
-      const targetEl = lines[i];
-      if (!targetEl) {
-        // ↑ on the first row stops at the start of its text (a task's checkbox stays a checkbox).
-        moveTo(dir > 0 ? doc.length : sel.caret >= itemTextStart(0) ? itemTextStart(0) : 0, extend);
-        return;
-      }
-      targetEl.scrollIntoView({ block: 'nearest' });
-      const tr = targetEl.getBoundingClientRect();
-      y = dir > 0 ? tr.top + Math.min(tr.height / 2, 6) : tr.bottom - Math.min(tr.height / 2, 6);
+    const within = dir > 0 ? mid + lh < cr.bottom : mid - lh > cr.top;
+    if (within && landAt(mid + dir * lh, extend)) return;
+    const lines = rowIndex.current.rows;
+    let i = (rowIndex.current.rowOfLine[caretLine] ?? lines.indexOf(current)) + dir;
+    while (i >= 0 && i < lines.length && lines[i]!.getBoundingClientRect().height === 0) i += dir;
+    const targetEl = lines[i];
+    if (!targetEl) {
+      // ↑ on the first row stops at the start of its text (a task's checkbox stays a checkbox).
+      moveTo(dir > 0 ? doc.length : sel.caret >= itemTextStart(0) ? itemTextStart(0) : 0, extend);
+      return;
     }
+    targetEl.scrollIntoView({ block: 'nearest' });
+    const tr = targetEl.getBoundingClientRect();
+    landAt(dir > 0 ? tr.top + Math.min(tr.height / 2, 6) : tr.bottom - Math.min(tr.height / 2, 6), extend);
+  }
+
+  /** Move the caret to the goal column at viewport `y`. False, moving nothing, when that is where it is. */
+  function landAt(y: number, extend: boolean): boolean {
+    const content = contentRef.current;
+    if (!content || goalX.current === null) return false;
     const now = content.getBoundingClientRect();
     const hit = hitTest(content, now.left + goalX.current, y, rowIndex.current.rows);
-    if (!hit) return;
+    if (!hit) return false;
     const offset =
       doc.getLineStart(hit.line) +
       Math.min(hit.col, lineContentEnd(doc, hit.line) - doc.getLineStart(hit.line));
     // Stepping onto a list item at its left edge lands where its text starts, after the bullet or checkbox,
     // not before it (which would reveal a task's `- [ ]` and type in front of the marker).
-    moveTo(Math.max(offset, itemTextStart(hit.line)), extend, true);
+    const target = Math.max(offset, itemTextStart(hit.line));
+    if (target === sel.caret) return false;
+    moveTo(target, extend, true);
+    return true;
   }
 
   verticalRef.current = vertical;
@@ -860,13 +865,14 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   }
 
   function onPaste(e: ClipboardEvent): void {
+    const pasted = e.clipboardData?.getData('text/plain');
     const pictures = pictureFiles(e.clipboardData);
-    if (pictures.length > 0 && props.onPictures) {
+    // A picture copied from a note comes with its Markdown: paste the link, not a second copy of the file.
+    if (pictures.length > 0 && props.onPictures && !(pasted && showsPictures(pasted))) {
       e.preventDefault();
       insertPictures(pictures).catch(props.onError);
       return;
     }
-    const pasted = e.clipboardData?.getData('text/plain');
     e.preventDefault();
     if (!pasted) return;
     revealCaret.current = true;
@@ -943,7 +949,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     if (!img || lineAttr == null) return undefined;
     const line = Number(lineAttr);
     const at = doc.getLineStart(line) + Number(img.dataset.from);
-    return pictureWithUrlAt(state.model.lineTokens(line), at, doc) ?? undefined;
+    return pictureCovering(state.model.lineTokens(line), at, doc) ?? undefined;
   }
 
   function offsetAt(x: number, y: number, dir: 1 | -1 = 1): number | null {

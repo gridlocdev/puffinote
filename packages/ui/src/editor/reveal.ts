@@ -156,6 +156,16 @@ export function pictureExtent(
   return url ? nodeExtent(tokens, url.node) : null;
 }
 
+/** The picture on this line whose `![alt](url)` covers `offset`: its whole range and its link, or `null`. */
+export function pictureCovering(
+  tokens: readonly Token[],
+  offset: number,
+  doc: TextDocument,
+): PictureAt | null {
+  const url = tokens.find((t) => isPictureToken(t) && inNode(tokens, t.node, offset));
+  return url ? { ...nodeExtent(tokens, url.node), url: pictureRef(url, doc) } : null;
+}
+
 /**
  * The picture whose link starts at `urlStart` on this line: the whole `![alt](url)` and its link, or `null`
  * when no picture's link starts there.

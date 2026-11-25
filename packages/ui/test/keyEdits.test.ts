@@ -21,6 +21,35 @@ const shown = (s: EditorState) => {
 };
 
 describe('EditorState key edits', () => {
+  it('Backspace after a picture, or Delete before one, takes the whole picture in Rich view', () => {
+    // Built by hand: `at` reads brackets as a selection.
+    const state = (text: string, caret: number, mode: 'live' | 'raw' = 'live') => {
+      const s = new EditorState(text);
+      s.mode.value = mode;
+      s.select(caret, caret);
+      return s;
+    };
+    const md = 'a ![alt](p.png) b';
+    const back = state(md, 15);
+    back.deleteBackward('char');
+    expect(shown(back)).toBe('a | b');
+    const word = state(md, 15);
+    word.deleteBackward('word');
+    expect(shown(word)).toBe('a | b');
+    const forward = state('a ![[p.png]] b', 2);
+    forward.deleteForward('char');
+    expect(shown(forward)).toBe('a | b');
+    const raw = state(md, 15, 'raw');
+    raw.deleteBackward('char');
+    expect(shown(raw)).toBe('a ![alt](p.png| b');
+    // While View Link Text shows its Markdown, it is edited a character at a time.
+    const linkText = state(md, 15);
+    linkText.showLinkText(2, 15);
+    linkText.select(15, 15);
+    linkText.deleteBackward('char');
+    expect(shown(linkText)).toBe('a ![alt](p.png| b');
+  });
+
   it('Backspace takes a list marker in Rich view, but a character in Markdown view', () => {
     const live = at('- |item');
     live.deleteBackward('char');
