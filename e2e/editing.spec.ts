@@ -146,6 +146,18 @@ test.describe('Pictures in your notes', () => {
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('End');
+    // The caret after it stands at its bottom right, where text typed there would sit (to a pixel: the caret
+    // is drawn centred on its spot).
+    const picture = (await main.locator('[data-deco="image"] img').boundingBox())!;
+    const near = (a: number, b: number) => Math.abs(a - b) <= 1.5;
+    await expect
+      .poll(async () => {
+        const caret = (await main.locator('.pn-caret').boundingBox())!;
+        return (
+          near(caret.x, picture.x + picture.width) && near(caret.y + caret.height, picture.y + picture.height)
+        );
+      })
+      .toBe(true);
     await page.keyboard.press('Backspace');
     await expect(main.locator('[data-deco="image"]')).toHaveCount(0);
     await letAutosave(page);

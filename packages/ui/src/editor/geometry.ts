@@ -115,6 +115,13 @@ export function caretBox(lineEl: Element, col: number): CaretBox {
     const lh = parseFloat(style.lineHeight) || r.height;
     const h = Math.min(lh, fontHeight(style) ?? lh);
     const rowTop = r.top - (parseFloat(deco.marginTop) || 0);
+    // After a picture, at its bottom right, where text typed there sits.
+    const img =
+      p.side === 'right' && p.el.getAttribute('data-deco') === 'image' ? p.el.querySelector('img') : null;
+    if (img) {
+      const box = img.getBoundingClientRect();
+      return { left: box.right, top: box.bottom - h, height: h };
+    }
     return {
       left:
         p.side === 'left'
