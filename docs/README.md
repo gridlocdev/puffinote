@@ -13,3 +13,4 @@ These pages cover installing and using Puffinote, and working on its code.
 
 - [Development](development.md): setting up, every `just` recipe, checking your work, the `puffinote` CLI, adding commands and Markdown constructs, packaging and releasing.
 - [Architecture](architecture.md): how the code is organized, its layer rules, and how each host reaches the notebook's files.
+- [Glossary](../GLOSSARY.md): the words Puffinote uses for its own ideas, and the words to avoid.
