@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandCatalog, type CommandSpec } from '../src/commands/command.ts';
 import { eventShortcut, formatShortcut, isMac, type ShortcutEvent } from '../src/commands/shortcut.ts';
 import { ShellModel } from '../src/shell/shellModel.ts';
-import { listsShortcut, lookUpKey } from '../src/commands/keyLookup.ts';
+import { LISTEN_IDLE_MS, listsShortcut, lookUpKey } from '../src/commands/keyLookup.ts';
 import { shortcutGroups } from '../src/shell/shortcutList.ts';
 
 function ev(key: string, code: string, mods: Partial<ShortcutEvent> = {}): ShortcutEvent {
@@ -129,6 +129,39 @@ describe('Keyboard Shortcuts command', () => {
     m.close();
     expect(m.keyLookup.value).toEqual({ listening: false, found: null });
     expect(m.menuCatalog.run('view.zoomIn')).toBe(true);
+  });
+
+  it('stops listening on its own after a quiet spell, and each key starts the wait again', () => {
+    vi.useFakeTimers();
+    try {
+      const page = new EventTarget();
+      vi.stubGlobal('window', page);
+      const m = new ShellModel();
+      m.open({ kind: 'shortcuts' });
+      m.toggleKeyLookup();
+      const key = () => {
+        const e = Object.assign(
+          new Event('keydown', { cancelable: true }),
+          ev('b', 'KeyB', { metaKey: true }),
+        );
+        page.dispatchEvent(e);
+        return e;
+      };
+      vi.advanceTimersByTime(LISTEN_IDLE_MS - 1);
+      expect(m.keyLookup.value.listening).toBe(true);
+      // A key restarts the wait.
+      expect(key().defaultPrevented).toBe(true);
+      vi.advanceTimersByTime(LISTEN_IDLE_MS - 1);
+      expect(m.keyLookup.value.listening).toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(m.keyLookup.value.listening).toBe(false);
+      expect(m.overlay.value).toEqual({ kind: 'shortcuts' });
+      expect(m.menuCatalog.run('view.zoomIn')).toBe(true);
+      // The listener is gone: the next key goes on to the app.
+      expect(key().defaultPrevented).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('lets go of the keyboard when looking a key up fails, so keys reach the app again', () => {
