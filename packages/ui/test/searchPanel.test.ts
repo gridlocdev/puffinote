@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SearchHit } from '../src/notebook/search.ts';
-import { runSearch, type SearchResult } from '../src/shell/panels.tsx';
+import { rovingMove, runSearch, type SearchResult } from '../src/shell/panels.tsx';
 
 const hit: SearchHit = { path: 'a.md', line: 0, offset: 0, length: 1, preview: 'a', matchStart: 0 };
 
@@ -32,5 +32,20 @@ describe('the Search panel', () => {
     };
     await runSearch(search, 'a', abort.signal, (r) => got.push(r));
     expect(got).toEqual([]);
+  });
+});
+
+describe('a panel list’s one Tab stop', () => {
+  it('moves with the arrows, Home and End, and stays inside the list', () => {
+    expect(rovingMove('ArrowDown', 0, 3)).toBe(1);
+    expect(rovingMove('ArrowDown', 2, 3)).toBe(2);
+    expect(rovingMove('ArrowUp', 0, 3)).toBe(0);
+    expect(rovingMove('Home', 2, 3)).toBe(0);
+    expect(rovingMove('End', 0, 3)).toBe(2);
+  });
+
+  it('leaves other keys and empty lists alone', () => {
+    expect(rovingMove('Enter', 1, 3)).toBeNull();
+    expect(rovingMove('ArrowDown', 0, 0)).toBeNull();
   });
 });

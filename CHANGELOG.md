@@ -8,12 +8,14 @@
 
 ### Improvements
 
+- Keyboard focus is always drawn in the app's own accent ring, in light and dark, never the browser's blue outline. The Outline and Recent panels are one Tab stop each; the arrow keys, Home and End move within them.
 - `just install-desktop` asks before quitting a running Puffinote, then installs the new version and opens it again.
 - The desktop app can no longer be started as a plain Node runtime or with a debugger attached, and it runs only its own unaltered code (Electron fuses).
 - The menu bar puts the Window menu before Help.
 
 ### Bugs fixed
 
+- An open dialog keeps the keyboard: choosing Filter and then Delete… quickly could leave typing in the Filter box behind the Delete question.
 - A picture now acts as one character: it is selected and highlighted whole, Shift+↑/↓ step past tall pictures, Backspace and Delete remove it whole, and copying just a picture copies the picture itself.
 - The caret after a picture sits at its bottom right.
 - Move To offers to merge into a folder whose name differs only in case.

@@ -203,7 +203,7 @@ function NoteList({ model, nb }: { readonly model: ShellModel; readonly nb: Note
   const box = useRef<HTMLInputElement>(null);
   const tick = model.focusPanelTick.value;
   useLayoutEffect(() => {
-    if (tick === 0) return;
+    if (tick === 0 || model.overlay.peek()) return;
     box.current?.focus();
     box.current?.select();
   }, [tick]);

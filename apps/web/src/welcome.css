@@ -103,7 +103,6 @@ body {
 .pw-row-main:hover,
 .pw-row-main:focus-visible {
   background: var(--pn-hover);
-  outline: none;
 }
 
 .pw-row-text {

@@ -11,6 +11,24 @@ import { baseName, parentOf } from '../platform/paths.ts';
 import { FileTree } from './FileTree.tsx';
 import type { ShellModel } from './shellModel.ts';
 
+/**
+ * Where the arrow keys, Home and End move a list's one Tab stop from item `at` of `count`, or null for any
+ * other key. The list keeps the stop in state; the DOM focus follows it (`focusItem`).
+ */
+export function rovingMove(key: string, at: number, count: number): number | null {
+  if (count === 0) return null;
+  if (key === 'ArrowDown') return Math.min(count - 1, at + 1);
+  if (key === 'ArrowUp') return Math.max(0, at - 1);
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  return null;
+}
+
+/** Moves DOM focus to item `i` of the list that holds `item`. */
+function focusItem(item: EventTarget | null, i: number): void {
+  ((item as HTMLElement | null)?.parentElement?.children[i] as HTMLElement | undefined)?.focus();
+}
+
 /** A box whose caret arrives when its panel is chosen (PRD §6.3). */
 export function PanelBox(props: {
   readonly model: ShellModel;
@@ -23,6 +41,8 @@ export function PanelBox(props: {
   const ref = useRef<HTMLInputElement>(null);
   const tick = props.model.focusPanelTick.value;
   useLayoutEffect(() => {
+    // A dialog that came up before the panel drew keeps the keyboard (Filter, then Delete… at once).
+    if (props.model.overlay.peek()) return;
     ref.current?.focus();
     ref.current?.select();
   }, [tick]);
@@ -253,35 +273,38 @@ export function OutlinePanel({ model, nb }: { readonly model: ShellModel; readon
   // Read again once typing pauses, not on every keystroke or caret move.
   const settled = useSettled(version, state, settleMs);
   const items = useMemo(() => (state ? outlineOf(state.document, state.model) : []), [state, settled]);
+  // The list's one Tab stop: the item the keyboard last moved to, else the heading the caret is under.
+  const [stop, setStop] = useState(-1);
   if (!state) return <p class="pn-panel-note">Open a note to see its headings.</p>;
   const caret = state.selection.value.caret;
   let current = -1;
   for (let i = 0; i < items.length; i++) if (items[i]!.offset <= caret + 1) current = i;
   if (items.length === 0) return <p class="pn-panel-note">This note has no headings.</p>;
   const min = Math.min(...items.map((o) => o.level));
+  const tabStop = stop >= 0 && stop < items.length ? stop : Math.max(0, current);
   return (
     <ul class="pn-list pn-outline" role="listbox" aria-label="Outline">
       {items.map((o, i) => (
         <li
           key={o.line}
           role="option"
-          tabIndex={0}
+          tabIndex={i === tabStop ? 0 : -1}
           aria-selected={i === current}
           style={{ paddingLeft: `${10 + (o.level - min) * 14}px` }}
+          onFocus={() => setStop(i)}
           onClick={() => {
             state.reveal(Math.min(o.offset, state.document.length));
             model.focusEditor();
           }}
           onKeyDown={(e) => {
+            const next = rovingMove(e.key, i, items.length);
             if (e.key === 'Enter') {
               state.reveal(Math.min(o.offset, state.document.length));
               model.focusEditor();
-            } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            } else if (next !== null) {
               e.preventDefault();
-              const sib = (e.currentTarget as HTMLElement)[
-                e.key === 'ArrowDown' ? 'nextElementSibling' : 'previousElementSibling'
-              ] as HTMLElement | null;
-              sib?.focus();
+              setStop(next);
+              focusItem(e.currentTarget, next);
             }
           }}
         >
@@ -294,27 +317,30 @@ export function OutlinePanel({ model, nb }: { readonly model: ShellModel; readon
 
 export function RecentPanel({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
   const recent = nb.recent.value.filter((p) => findNode(nb.tree.value, p));
+  const [stop, setStop] = useState(-1);
+  const open = nb.active.value?.path.value;
+  const tabStop = stop >= 0 && stop < recent.length ? stop : Math.max(0, recent.indexOf(open ?? ''));
   if (recent.length === 0) return <p class="pn-panel-note">Notes you open show up here.</p>;
   return (
     <ul class="pn-list" role="listbox" aria-label="Recent files">
-      {recent.map((p) => (
+      {recent.map((p, i) => (
         <li
           key={p}
           role="option"
-          tabIndex={0}
-          aria-selected={nb.active.value?.path.value === p}
+          tabIndex={i === tabStop ? 0 : -1}
+          aria-selected={open === p}
+          onFocus={() => setStop(i)}
           title={p}
           onClick={() => {
             model.openFile(p).catch(model.report);
           }}
           onKeyDown={(e) => {
+            const next = rovingMove(e.key, i, recent.length);
             if (e.key === 'Enter') model.openFile(p).catch(model.report);
-            else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            else if (next !== null) {
               e.preventDefault();
-              const sib = (e.currentTarget as HTMLElement)[
-                e.key === 'ArrowDown' ? 'nextElementSibling' : 'previousElementSibling'
-              ] as HTMLElement | null;
-              sib?.focus();
+              setStop(next);
+              focusItem(e.currentTarget, next);
             }
           }}
         >

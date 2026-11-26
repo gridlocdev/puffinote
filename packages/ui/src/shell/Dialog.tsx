@@ -23,6 +23,27 @@ export function Dialog(props: {
       const [a, b] = (first.dataset.select ?? '').split(',').map(Number);
       first.setSelectionRange(a || 0, Number.isFinite(b) ? (b as number) : first.value.length);
     }
+    // The dialog keeps the keyboard: focus that lands outside it (the browser putting it back on the control
+    // that had it before the dialog opened, say) goes back to the control in the dialog that had it last. The
+    // check waits a microtask, as closing gives focus back before the dialog leaves the page (Preact redraws on
+    // a microtask queued first); by then a closed dialog is gone and lets it be.
+    const form = ref.current;
+    let last: HTMLElement | null = first ?? null;
+    const keep = (e: FocusEvent) => {
+      const to = e.target;
+      if (!form || !(to instanceof Element)) return;
+      if (form.contains(to)) {
+        if (to instanceof HTMLElement) last = to;
+        return;
+      }
+      if (to.closest('[role=dialog], [role=alertdialog], [role=menu]')) return;
+      queueMicrotask(() => {
+        if (!form.isConnected || document.activeElement !== to) return;
+        (last?.isConnected ? last : focusables(form)[0])?.focus({ preventScroll: true });
+      });
+    };
+    document.addEventListener('focusin', keep);
+    return () => document.removeEventListener('focusin', keep);
   }, []);
   return (
     <div
