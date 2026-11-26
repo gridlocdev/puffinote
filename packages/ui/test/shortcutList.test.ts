@@ -131,6 +131,29 @@ describe('Keyboard Shortcuts command', () => {
     expect(m.menuCatalog.run('view.zoomIn')).toBe(true);
   });
 
+  it('lets go of the keyboard when looking a key up fails, so keys reach the app again', () => {
+    const page = new EventTarget();
+    vi.stubGlobal('window', page);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const m = new ShellModel();
+    m.open({ kind: 'shortcuts' });
+    vi.spyOn(m.menuCatalog, 'allForEvent').mockImplementation(() => {
+      throw new Error('broken lookup');
+    });
+    m.toggleKeyLookup();
+    const key = () => {
+      const e = Object.assign(new Event('keydown', { cancelable: true }), ev('b', 'KeyB', { metaKey: true }));
+      page.dispatchEvent(e);
+      return e;
+    };
+    key();
+    expect(logged).toHaveBeenCalled();
+    expect(m.keyLookup.value.listening).toBe(false);
+    expect(m.menuCatalog.run('view.zoomIn')).toBe(true);
+    // The listener is gone: the next key goes on to the app.
+    expect(key().defaultPrevented).toBe(false);
+  });
+
   it('lists every shell and editor shortcut, and a single-file window leaves out the notebook ones', () => {
     const all = new ShellModel().menuCatalog;
     const listed = all.all.filter((c) => listsShortcut(all, c)).map((c) => c.id);

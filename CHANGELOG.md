@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### What's new
+
+- **Keyboard Shortcuts** (Help menu, `⇧⌘/`) lists every shortcut by menu, with a search box. **Press a Key** shows which command a shortcut runs without running it; Esc, the Stop button, closing the window, 20 seconds without a key or any error lets go of the keyboard.
+
+### Improvements
+
+- `just install-desktop` asks before quitting a running Puffinote, then installs the new version and opens it again.
+- The desktop app can no longer be started as a plain Node runtime or with a debugger attached, and it runs only its own unaltered code (Electron fuses).
+- The menu bar puts the Window menu before Help.
+
+### Bugs fixed
+
+- A picture now acts as one character: it is selected and highlighted whole, Shift+↑/↓ step past tall pictures, Backspace and Delete remove it whole, and copying just a picture copies the picture itself.
+- The caret after a picture sits at its bottom right.
+- Move To offers to merge into a folder whose name differs only in case.
+- A reopened or newly opened tab scrolls into view in the tab strip.
+
 ## 1.0.0
 
 Puffinote 1.0.0 is the first stable release.
