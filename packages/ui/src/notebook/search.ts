@@ -345,16 +345,51 @@ function noteHits(path: string, text: string, q: WordQuery): SearchHit[] {
     const raw = doc.getLineText(pos.line);
     const lead = raw.length - raw.trimStart().length;
     const cut = Math.max(lead, pos.column - PREVIEW_LEAD);
-    const preview = (cut > lead ? '…' : '') + raw.slice(cut).trimEnd();
+    const plain = plainPreview(raw.slice(cut).trimEnd(), pos.column - cut, m.length, cut === lead);
+    const dots = cut > lead ? '…' : '';
     hits.push({
       path,
       line: pos.line,
       offset: m.start,
       length: m.length,
-      preview,
-      matchStart: pos.column - cut + (cut > lead ? 1 : 0),
+      preview: dots + plain.text,
+      matchStart: plain.matchStart + dots.length,
     });
     if (hits.length >= HITS_PER_NOTE + 1) break;
   }
   return hits;
+}
+
+/** A line's leading Markdown: indent, quote marks, a heading's hashes, a list marker and a task's box. */
+const LINE_PREFIX = /^\s*(?:>\s?)*\s*(?:#{1,6}\s+)?(?:(?:[-*+]|\d+[.)])\s+(?:\[[ xX/]\]\s+)?)?/;
+/** Inline Markdown that a preview leaves out: emphasis runs, code ticks, and a link's brackets and target. */
+const INLINE_MARKS =
+  /\*\*?|~~|==|`+|(?<![\p{L}\p{N}])__?|__?(?![\p{L}\p{N}])|!?\[\[|\]\]|!?\[|\]\([^)\s]*\)/gu;
+
+/**
+ * A hit's line as the note reads in Rich view (PRD §6.3): its Markdown markers left out, except any inside the
+ * match itself, with the match's start moved to match. A line cut short (`atLineStart` false) has no prefix.
+ */
+export function plainPreview(
+  line: string,
+  matchStart: number,
+  length: number,
+  atLineStart = true,
+): { readonly text: string; readonly matchStart: number } {
+  const drop = new Array<boolean>(line.length).fill(false);
+  const mark = (from: number, to: number) => {
+    if (to <= matchStart || from >= matchStart + length) for (let i = from; i < to; i++) drop[i] = true;
+  };
+  const prefix = atLineStart ? (LINE_PREFIX.exec(line)?.[0].length ?? 0) : 0;
+  mark(0, prefix);
+  for (const m of line.slice(prefix).matchAll(INLINE_MARKS))
+    mark(prefix + m.index, prefix + m.index + m[0].length);
+  let text = '';
+  let start = 0;
+  for (let i = 0; i < line.length; i++) {
+    if (i === matchStart) start = text.length;
+    if (!drop[i]) text += line[i];
+  }
+  if (matchStart >= line.length) start = text.length;
+  return { text, matchStart: start };
 }

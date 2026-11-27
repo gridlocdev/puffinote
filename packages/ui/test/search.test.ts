@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryStore } from '../src/platform/memoryStore.ts';
-import { NotebookSearch, searchCachePath, type SearchSource } from '../src/notebook/search.ts';
+import { NotebookSearch, plainPreview, searchCachePath, type SearchSource } from '../src/notebook/search.ts';
 
 /** A notebook of `files` whose listing gives each a size and time, counting reads. */
 function source(files: Record<string, string>, open: Record<string, string> = {}, store?: MemoryStore) {
@@ -149,5 +149,34 @@ describe('NotebookSearch', () => {
     await search.find('apple');
     await vi.runAllTimersAsync();
     await expect(store.read(searchCachePath)).rejects.toThrow();
+  });
+});
+
+describe('plainPreview', () => {
+  const show = (line: string, word: string, atLineStart = true) => {
+    const p = plainPreview(line, line.indexOf(word), word.length, atLineStart);
+    return [p.text, p.text.slice(p.matchStart, p.matchStart + word.length)];
+  };
+
+  it('leaves out list markers, task boxes, quotes and heading hashes', () => {
+    expect(show('- [ ] buy milk', 'milk')).toEqual(['buy milk', 'milk']);
+    expect(show('  - [x] done thing', 'done')).toEqual(['done thing', 'done']);
+    expect(show('> 1. quoted item', 'item')).toEqual(['quoted item', 'item']);
+    expect(show('## The plan', 'plan')).toEqual(['The plan', 'plan']);
+  });
+
+  it('leaves out emphasis, code ticks and link targets, but keeps snake_case and markers inside the match', () => {
+    expect(show('it was **made up** here', 'here')).toEqual(['it was made up here', 'here']);
+    expect(show('see [the docs](https://x.y/z) and `code`', 'code')).toEqual([
+      'see the docs and code',
+      'code',
+    ]);
+    expect(show('a [[Wiki Page]] link', 'link')).toEqual(['a Wiki Page link', 'link']);
+    expect(show('snake_case _word_', 'snake_case')).toEqual(['snake_case word', 'snake_case']);
+    expect(show('**bold**', '**bold**')).toEqual(['**bold**', '**bold**']);
+  });
+
+  it('keeps a dash in a line cut short', () => {
+    expect(show('- 2 apples', 'apples', false)).toEqual(['- 2 apples', 'apples']);
   });
 });
