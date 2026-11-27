@@ -47,11 +47,14 @@ export function tip(model: ShellModel, id: string): string {
   return c ? `${c.title}${c.shortcutText ? ` (${c.shortcutText})` : ''}` : '';
 }
 
-/** The notebook's initials, for the rail's notebook button: "nb", "WN" for "Work Notes". */
+/**
+ * The notebook's initials, for the rail's notebook button: "WN" for "Work Notes", "N" for "Notebook". One word gets
+ * one letter, since its first two ("No") can read as a word of their own.
+ */
 export function initials(name: string): string {
   const words = name.split(/[\s_\-.]+/).filter(Boolean);
-  if (words.length >= 2) return (words[0]![0]! + words[1]![0]!).toUpperCase();
-  return (words[0] ?? '?').slice(0, 2);
+  const letters = words.slice(0, 2).map((w) => [...w][0]!);
+  return letters.length ? letters.join('').toUpperCase() : '?';
 }
 
 const RECENT_TITLE = 'Recent Notebooks';
