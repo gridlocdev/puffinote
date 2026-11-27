@@ -132,7 +132,8 @@ export function Shell(props: {
     ? 'single'
     : (nb?.config.settings.value.layout ?? props.prefs.load().layout ?? 'rail');
   const shell = (
-    <div class={`pn-shell pn-layout-${layout}`}>
+    // With no notebook the welcome screen fills the window: no layout's padding around it.
+    <div class={nb ? `pn-shell pn-layout-${layout}` : 'pn-shell pn-shell-welcome'}>
       {nb && layout === 'single' && <SingleFileLayout model={model} nb={nb} />}
       {nb && layout === 'library' && <LibraryLayout model={model} nb={nb} />}
       {nb && layout === 'rail' && <RailLayout model={model} nb={nb} />}

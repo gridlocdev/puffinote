@@ -18,6 +18,7 @@
 
 - Show Trash… opens the Trash even when it is empty, saying so, instead of a status-bar line that was easy to miss.
 - The rail's notebook button shows one letter for a one-word name ("N" for Notebook), not two that can read as a word ("No").
+- The desktop welcome screen fills the window, centred, without grey strips on the right and bottom.
 - In the browser and on a NAS, the window no longer cuts off the bottom of the app (the Settings button and the view switcher).
 - On a phone, the Files panel moves out of the way when a note opens; a rail button brings it back.
 - Search results show each line as the note reads, without Markdown markers such as `**`, `- [ ]` and link targets.

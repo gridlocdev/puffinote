@@ -21,6 +21,35 @@ const DESKTOP = fileURLToPath(new URL('../apps/desktop', import.meta.url));
 const FIXTURE = fileURLToPath(new URL('./fixtures/basic', import.meta.url));
 
 test.describe('Desktop, browser and NAS', () => {
+  test('with no notebook, the desktop welcome screen fills the window, centred', async () => {
+    const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'puffinote-e2e-')));
+    const app = await electron.launch({
+      cwd: DESKTOP,
+      args: ['out/main.js', `--user-data-dir=${path.join(temp, 'profile')}`],
+      env: { ...process.env, PUFFINOTE_HEADLESS: '1', PUFFINOTE_NO_UPDATE_CHECK: '1' },
+    });
+    try {
+      const window = await app.firstWindow();
+      await expect(window.getByRole('heading', { name: 'Puffinote' })).toBeVisible();
+      const fit = await window.evaluate(() => {
+        const shell = document.querySelector('.pn-shell')!.getBoundingClientRect();
+        const main = document.querySelector('.pn-shell-main')!.getBoundingClientRect();
+        const page = document.querySelector('.pw-welcome')!.getBoundingClientRect();
+        return {
+          gaps: [shell.right - main.right, shell.bottom - main.bottom],
+          sides: [page.left, innerWidth - page.right],
+          bottom: shell.bottom - innerHeight,
+        };
+      });
+      expect(fit.gaps).toEqual([0, 0]);
+      expect(Math.abs(fit.sides[0]! - fit.sides[1]!)).toBeLessThanOrEqual(1);
+      expect(fit.bottom).toBeLessThanOrEqual(0);
+    } finally {
+      await app.close();
+      rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
   test('the desktop app opens a notebook named on the command line, on a throwaway profile', async () => {
     const temp = realpathSync(mkdtempSync(path.join(tmpdir(), 'puffinote-e2e-')));
     const profile = path.join(temp, 'profile');
