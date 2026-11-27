@@ -16,6 +16,7 @@
 
 ### Bugs fixed
 
+- In the browser and on a NAS, the window no longer cuts off the bottom of the app (the Settings button and the view switcher).
 - An open dialog keeps the keyboard: choosing Filter and then Delete… quickly could leave typing in the Filter box behind the Delete question.
 - A picture now acts as one character: it is selected and highlighted whole, Shift+↑/↓ step past tall pictures, Backspace and Delete remove it whole, and copying just a picture copies the picture itself.
 - The caret after a picture sits at its bottom right.

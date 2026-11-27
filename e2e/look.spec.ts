@@ -54,4 +54,15 @@ test.describe('Two layouts', () => {
     await expect(tabs.first()).toContainText('Welcome');
     await expect(tabs.first()).toBeInViewport({ ratio: 1 });
   });
+
+  test('the window holds the whole shell, with nothing below the bottom edge', async ({ page }) => {
+    await openNote(page, 'welcome');
+    const fits = await page.evaluate(() => {
+      const shell = document.querySelector('.pn-shell')!.getBoundingClientRect();
+      return { bottom: shell.bottom, height: innerHeight, scroll: document.documentElement.scrollHeight };
+    });
+    expect(fits.bottom).toBeLessThanOrEqual(fits.height);
+    expect(fits.scroll).toBeLessThanOrEqual(fits.height);
+    await expect(page.getByRole('button', { name: 'Settings' }).first()).toBeInViewport({ ratio: 1 });
+  });
 });
