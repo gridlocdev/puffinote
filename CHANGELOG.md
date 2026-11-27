@@ -17,6 +17,7 @@
 ### Bugs fixed
 
 - In the browser and on a NAS, the window no longer cuts off the bottom of the app (the Settings button and the view switcher).
+- On a phone, the Files panel moves out of the way when a note opens; a rail button brings it back.
 - Search results show each line as the note reads, without Markdown markers such as `**`, `- [ ]` and link targets.
 - An open dialog keeps the keyboard: choosing Filter and then Delete… quickly could leave typing in the Filter box behind the Delete question.
 - A picture now acts as one character: it is selected and highlighted whole, Shift+↑/↓ step past tall pictures, Backspace and Delete remove it whole, and copying just a picture copies the picture itself.

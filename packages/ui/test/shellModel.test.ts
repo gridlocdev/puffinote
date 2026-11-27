@@ -836,3 +836,41 @@ describe('ShellModel notebook menu (PRD §6)', () => {
     nb.dispose();
   });
 });
+
+describe('ShellModel narrow screens (PRD §6)', () => {
+  it('tucks the rail panel away for the note without hiding the sidebar the notebook keeps', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 640px)' }));
+    try {
+      const nb = await Notebook.open(new MemoryStore('N', { 'a.md': '' }), { prefs: memoryPrefs() });
+      const m = new ShellModel();
+      m.session.set(nb);
+      expect(m.panelShown(nb)).toBe(true);
+      m.focusEditor();
+      expect(m.panelShown(nb)).toBe(false);
+      expect(nb.sidebarCollapsed.value).toBe(false);
+      expect(m.menuCatalog.get('view.sidebar.files')?.active?.()).toBe(false);
+      m.showPanel('files');
+      expect(m.panelShown(nb)).toBe(true);
+      m.focusEditor();
+      m.toggleSidebar();
+      expect(m.panelShown(nb)).toBe(true);
+      m.toggleSidebar();
+      expect(nb.sidebarCollapsed.value).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('leaves the panel be on a wide screen', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    try {
+      const nb = await Notebook.open(new MemoryStore('N', { 'a.md': '' }), { prefs: memoryPrefs() });
+      const m = new ShellModel();
+      m.session.set(nb);
+      m.focusEditor();
+      expect(m.panelShown(nb)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

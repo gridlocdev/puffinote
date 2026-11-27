@@ -251,6 +251,8 @@ export class ShellModel {
   /** The window's layout (PRD §6), its tab strip, and the Library layout's one note at a time. */
   readonly layoutPolicy = new LayoutPolicy(this.notebook);
   readonly layout = this.layoutPolicy.layout;
+  /** The rail's panel stepped aside for the note on a narrow screen (`focusEditor`); never saved. */
+  readonly panelTucked = signal(false);
   readonly showTabBar = this.layoutPolicy.showTabBar;
   /** Whether the find bar has text: Find Next and Previous follow this, not every letter typed. */
   private readonly hasFindText = computed(() => !!this.findQuery.value);
@@ -275,6 +277,7 @@ export class ShellModel {
       nb?.selected.value,
       nb?.pinned.value,
       nb?.sidebarCollapsed.value,
+      this.panelTucked.value,
       this.zoom.value,
       this.hasFindText.value,
       this.replaceOpen.value,
@@ -440,6 +443,8 @@ export class ShellModel {
    * keyboard: on a slow NAS, ⌘N's note can land after the user opened Quick Open.
    */
   focusEditor(): void {
+    // On a narrow screen the rail's panel floats over the note, so it steps aside when the note takes the keyboard.
+    if (this.layout.peek() === 'rail' && narrowScreen()) this.panelTucked.value = true;
     after(0, () => {
       if (this.overlay.peek()) return;
       globalThis.document?.querySelector<HTMLElement>('.pn-shell-main .pn-input')?.focus();
@@ -554,6 +559,7 @@ export class ShellModel {
     const nb = this.notebook.peek();
     if (!nb) return;
     nb.sidebarCollapsed.value = false;
+    this.panelTucked.value = false;
     if (this.layout.peek() === 'library') {
       this.focusUnlessDialog('.pn-notes-list');
       return;
@@ -588,6 +594,7 @@ export class ShellModel {
       return;
     }
     nb.sidebarCollapsed.value = false;
+    this.panelTucked.value = false;
     nb.panel.value = panel;
     // The typed-into panels take the caret; the read-only ones leave it be (PRD §6.3).
     if (panel === 'filter' || panel === 'search') this.focusPanelTick.value++;
@@ -1056,8 +1063,18 @@ export class ShellModel {
   toggleSidebar(): void {
     const nb = this.notebook.peek();
     if (!nb) return;
-    nb.sidebarCollapsed.value = !nb.sidebarCollapsed.peek();
-    if (nb.sidebarCollapsed.peek()) this.focusEditor();
+    const hide = this.panelShown(nb);
+    this.panelTucked.value = false;
+    nb.sidebarCollapsed.value = hide;
+    if (hide) this.focusEditor();
+  }
+
+  /**
+   * Whether the sidebar shows: not hidden (⌘\, kept per notebook), and not tucked away for the note on a narrow
+   * screen (for this window only, so a phone doesn't hide the sidebar the desktop shows).
+   */
+  panelShown(nb: Notebook): boolean {
+    return !nb.sidebarCollapsed.value && !this.panelTucked.value;
   }
 
   // ----- Tabs -----
@@ -1996,7 +2013,7 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       icon: 'panel-left',
       global: true,
       enabled: hasNb,
-      active: () => nb()?.sidebarCollapsed.peek() === false,
+      active: () => !!nb() && m.panelShown(nb()!),
       run: () => m.toggleSidebar(),
     },
     {
@@ -2056,7 +2073,7 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       icon: p.icon,
       ...(p.id === 'search' ? { shortcut: 'mod+shift+f', global: true } : {}),
       enabled: hasNb,
-      active: () => nb()?.panel.peek() === p.id && !nb()!.sidebarCollapsed.peek(),
+      active: () => nb()?.panel.peek() === p.id && m.panelShown(nb()!),
       run: () => m.showPanel(p.id),
     })),
     {
@@ -2126,4 +2143,9 @@ function pictureStillAt(state: EditorState, picture: PictureAt): boolean {
   if (!url) return false;
   const found = pictureWithUrlAt(tokens, url.start, doc);
   return found?.start === picture.start && found.end === picture.end && found.url === picture.url;
+}
+
+/** The width at which the rail's panel floats over the note (shell.css's phone rule). */
+function narrowScreen(): boolean {
+  return globalThis.matchMedia?.('(max-width: 640px)').matches === true;
 }

@@ -16,7 +16,7 @@ export function RailLayout({ model, nb }: { readonly model: ShellModel; readonly
   return (
     <>
       <RailNav model={model} nb={nb} />
-      {!nb.sidebarCollapsed.value && <RailPanel model={model} nb={nb} />}
+      {model.panelShown(nb) && <RailPanel model={model} nb={nb} />}
       <main class="pn-shell-main pn-card">
         {model.showTabBar.value && <TabStrip model={model} nb={nb} />}
         <div class="pn-document">
@@ -58,7 +58,7 @@ const RECENT_TITLE = 'Recent Notebooks';
 
 function RailNav({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
   const panel = nb.panel.value;
-  const collapsed = nb.sidebarCollapsed.value;
+  const collapsed = !model.panelShown(nb);
   const menuOpen = model.overlay.value?.kind === 'menu' && model.overlay.value.title === RECENT_TITLE;
   return (
     <nav class="pn-rail" aria-label="Panels">
