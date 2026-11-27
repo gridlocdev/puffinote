@@ -1452,8 +1452,8 @@ export class ShellModel {
       return;
     }
     if (this.notebook.peek() !== nb) return;
-    if (items.length === 0) nb.notify('info', 'The notebook’s Trash is empty.');
-    else this.open({ kind: 'trash', items });
+    // An empty Trash opens too, saying so, rather than a status-bar line that is easy to miss.
+    this.open({ kind: 'trash', items });
   }
 
   /** Empty Trash… (PRD §6.1): asks first; the only delete that can't be undone. */

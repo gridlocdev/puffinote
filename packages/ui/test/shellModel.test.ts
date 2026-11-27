@@ -874,3 +874,13 @@ describe('ShellModel narrow screens (PRD §6)', () => {
     }
   });
 });
+
+describe('ShellModel Show Trash (PRD §6.1)', () => {
+  it('opens the Trash dialog even when the notebook’s Trash is empty', async () => {
+    const nb = await Notebook.open(new MemoryStore('N', { 'a.md': '' }), { prefs: memoryPrefs() });
+    const m = new ShellModel();
+    m.session.set(nb);
+    await m.showTrash();
+    expect(m.overlay.value).toEqual({ kind: 'trash', items: [] });
+  });
+});

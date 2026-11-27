@@ -36,7 +36,12 @@ export function TrashDialog(props: {
       onSubmit={props.onClose}
       actions={
         <>
-          <button type="button" class="pn-danger" disabled={busy} onClick={props.onEmpty}>
+          <button
+            type="button"
+            class="pn-danger"
+            disabled={busy || items.length === 0}
+            onClick={props.onEmpty}
+          >
             Empty Trash…
           </button>
           <button type="submit">Done</button>
@@ -47,6 +52,7 @@ export function TrashDialog(props: {
         Deleted files stay here until you empty the Trash. Restore puts one back where it was, under a new
         name if that one is taken.
       </p>
+      {items.length === 0 && <p class="pn-trash-empty">The notebook’s Trash is empty.</p>}
       <ul class="pn-unused-list pn-trash-list">
         {items.map((item) => (
           <li key={item.id}>

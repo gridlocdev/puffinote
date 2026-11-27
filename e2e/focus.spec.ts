@@ -143,4 +143,16 @@ test.describe('Two layouts', () => {
     await expect(menu).toHaveCount(0);
     await expect(tree).toBeFocused();
   });
+
+  test('an empty Trash opens, says so, and gives the keyboard to Done, not the dimmed Empty Trash…', async ({
+    page,
+  }) => {
+    await runCommand(page, 'Show Trash…');
+    const dialog = page.getByRole('dialog', { name: 'Notebook Trash' });
+    await expect(dialog.getByText('The notebook’s Trash is empty.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Empty Trash…' })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Done' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+  });
 });

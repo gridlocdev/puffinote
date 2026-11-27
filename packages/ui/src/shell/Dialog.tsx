@@ -15,9 +15,10 @@ export function Dialog(props: {
 }) {
   const ref = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
+    // The first control that can take the keyboard: never a disabled button (an empty Trash's Empty Trash…).
     const first =
       ref.current?.querySelector<HTMLElement>('[data-autofocus]') ??
-      ref.current?.querySelector<HTMLElement>('input, select, button');
+      (ref.current ? focusables(ref.current)[0] : undefined);
     first?.focus();
     if (first instanceof HTMLInputElement) {
       const [a, b] = (first.dataset.select ?? '').split(',').map(Number);
