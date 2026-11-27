@@ -2,6 +2,21 @@
 
 @import './shell/shell.css';
 
+/*
+ * Reduced motion: animations end at once and nothing transitions. `transition: none`, not a short duration: a
+ * transition still runs on `visibility`, so a menu that has just been shown would refuse focus.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 :root {
   /* The note zoom (1 is 100%); the shell sets it on the document. Editor text and spacing scale by it. */
   --pn-z: 1;

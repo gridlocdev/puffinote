@@ -125,4 +125,22 @@ test.describe('Two layouts', () => {
     await page.keyboard.press('Escape');
     await expect(editor(page)).toBeFocused();
   });
+
+  test('with reduced motion, a menu opened from the keyboard takes the keyboard and Esc closes it', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const tree = page.getByRole('tree', { name: 'Files' });
+    await tree.getByRole('treeitem', { name: 'Empty.md' }).click({ modifiers: ['Alt'] });
+    await expect(tree).toBeFocused();
+    await page.keyboard.press('Shift+F10');
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await expect(menu).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(menu.getByRole('menuitem').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(tree).toBeFocused();
+  });
 });

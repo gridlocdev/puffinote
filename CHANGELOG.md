@@ -9,6 +9,7 @@
 ### Improvements
 
 - Keyboard focus is always drawn in the app's own accent ring, in light and dark, never the browser's blue outline. The Outline and Recent panels are one Tab stop each; the arrow keys, Home and End move within them.
+- With the system's reduced motion setting on, nothing animates: the caret stops blinking, and menus open at once with the keyboard in them.
 - `just install-desktop` asks before quitting a running Puffinote, then installs the new version and opens it again.
 - The desktop app can no longer be started as a plain Node runtime or with a debugger attached, and it runs only its own unaltered code (Electron fuses).
 - The menu bar puts the Window menu before Help.
