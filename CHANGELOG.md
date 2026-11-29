@@ -13,6 +13,7 @@
 - `just install-desktop` asks before quitting a running Puffinote, then installs the new version and opens it again.
 - The desktop app can no longer be started as a plain Node runtime or with a debugger attached, and it runs only its own unaltered code (Electron fuses).
 - The menu bar puts the Window menu before Help.
+- The library's note list separates cards with a straight line, inset from both edges, in place of one that curved up at the card's rounded corners.
 
 ### Bugs fixed
 
