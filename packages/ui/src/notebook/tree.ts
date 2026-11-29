@@ -179,8 +179,14 @@ export function rowRange(rows: readonly TreeRow[], anchor: string, lead: string)
 
 /** The paths in `paths` that no other one holds: deleting or moving a folder takes what is in it along. */
 export function topmostPaths(paths: readonly string[]): string[] {
-  const unique = [...new Set(paths)];
-  return unique.filter((p) => !unique.some((q) => q !== p && isWithin(p, q)));
+  const set = new Set(paths);
+  return [...set].filter((p) => !hasAncestorIn(p, set));
+}
+
+/** Whether a folder above `path` is in `set` (a walk up its folders, not a scan of the set). */
+function hasAncestorIn(path: string, set: ReadonlySet<string>): boolean {
+  for (let p = parentOf(path); p !== ''; p = parentOf(p)) if (set.has(p)) return true;
+  return false;
 }
 
 /**
@@ -189,7 +195,8 @@ export function topmostPaths(paths: readonly string[]): string[] {
  * none of `gone` is a visible row.
  */
 export function rowAfterRemoval(rows: readonly TreeRow[], gone: readonly string[]): string | null {
-  const going = (p: string) => gone.some((g) => isWithin(p, g));
+  const set = new Set(gone);
+  const going = (p: string) => set.has(p) || hasAncestorIn(p, set);
   let first = -1;
   let last = -1;
   rows.forEach((r, i) => {

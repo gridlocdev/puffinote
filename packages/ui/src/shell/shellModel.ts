@@ -1467,15 +1467,15 @@ export class ShellModel {
       message += ` ${unsaved} ${unsaved === 1 ? 'note has' : 'notes have'} unsaved changes that will be lost.`;
     }
     // Pictures in them that other notes show go missing from them (as Delete Picture says, PRD §10.6).
-    const showing = new Set<string>();
+    let showing: string[] = [];
     try {
-      for (const p of paths) for (const n of await nb.pictures.notesShowingPicturesIn(p)) showing.add(n);
+      showing = await nb.pictures.notesShowingPicturesIn(paths);
     } catch {
       message += ' Puffinote couldn’t check which notes show pictures in it.';
     }
     if (this.notebook.peek() !== nb) return;
     // A note being deleted along with them doesn't count.
-    const listed = [...showing].filter((n) => !inside(n));
+    const listed = showing.filter((n) => !inside(n));
     if (listed.length > 0) {
       const it = paths.length > 1 ? 'pictures among them' : anyDir ? 'pictures in it' : 'it';
       message += ` ${listed.length === 1 ? 'This note shows' : 'These notes show'} ${it}:`;

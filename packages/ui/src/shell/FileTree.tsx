@@ -60,6 +60,7 @@ export function FileTree(props: {
   );
   const ref = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
+  const dragged: ReadonlySet<string> = new Set(drag?.paths);
   const typeAhead = useRef({ text: '', at: 0 });
   const suppressClick = useRef(false);
 
@@ -409,7 +410,7 @@ export function FileTree(props: {
           <div
             key={n.path}
             id={`pn-tree-${i}`}
-            class={`pn-row${n.path === activePath ? ' pn-row-active' : ''}${dropTarget === n.path ? ' pn-drop' : ''}${drag?.paths.includes(n.path) ? ' pn-row-dragged' : ''}`}
+            class={`pn-row${n.path === activePath ? ' pn-row-active' : ''}${dropTarget === n.path ? ' pn-drop' : ''}${dragged.has(n.path) ? ' pn-row-dragged' : ''}`}
             role="treeitem"
             aria-level={row.depth + 1}
             aria-expanded={n.kind === 'dir' ? row.expanded : undefined}

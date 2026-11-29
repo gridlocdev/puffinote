@@ -1303,7 +1303,10 @@ export class Notebook {
     const sel = this.selected.peek();
     if (sel === null) return [];
     const range = this.range.peek();
-    return range?.lead === sel && range.paths.includes(sel) ? [...range.paths] : [sel];
+    if (range?.lead !== sel || !range.paths.includes(sel)) return [sel];
+    // Rows renamed, moved or deleted since, or hidden in a folder closed since, are no longer selected.
+    const shown = new Set(visibleRows(this.tree.peek(), this.expanded.peek()).map((r) => r.node.path));
+    return range.paths.filter((p) => shown.has(p));
   }
 
   /**
@@ -1314,16 +1317,9 @@ export class Notebook {
     const top = topmostPaths(paths);
     if (top.length === 1) return this.remove(top[0]!);
     const next = this.selectionAfter(top);
-    const items: TrashItem[] = [];
-    let ok = true;
-    for (const p of top) {
-      const result = await this.deleteEntry(p);
-      if (result === false) {
-        ok = false;
-        break;
-      }
-      if (result) items.push(result);
-    }
+    const results = await this.deleteEntries(top);
+    const items = results.filter((r): r is TrashItem => !!r);
+    const ok = !results.includes(false);
     next();
     if (items.length > 0) this.trash.offerUndo(items, `Moved ${items.length} items to the notebook’s Trash.`);
     return ok;
@@ -1348,47 +1344,74 @@ export class Notebook {
    * it failed; the trash item when it went to the notebook's Trash; null otherwise.
    */
   private async deleteEntry(path: string): Promise<TrashItem | null | false> {
-    if (this.disposed) return false;
+    return (await this.deleteEntries([path]))[0] ?? false;
+  }
+
+  /**
+   * Delete each of `paths` in turn, stopping at the first that fails (false; those after it are false too).
+   * The tree is read again once at the end, and the pictures they alone linked to are offered once, so
+   * deleting many items costs one reload, not one each.
+   */
+  private async deleteEntries(paths: readonly string[]): Promise<(TrashItem | null | false)[]> {
+    const results: (TrashItem | null | false)[] = paths.map(() => false);
+    if (this.disposed) return results;
+    const gone: string[] = [];
+    const linked = new Set<string>();
     // In turn with new files, renames and moves, so a rename asked for first moves the item before it goes,
     // and one asked for after finds it gone.
-    const done = await this.exclusive(async () => {
-      if (this.disposed) return false;
-      const at = this.follow(path);
-      const node = findNode(this.tree.peek(), at);
-      const notes = (!node ? [] : node.kind === 'file' ? [at] : allFiles(node).map((f) => f.path)).filter(
-        (p) => fileKind(p) === 'note',
-      );
-      const linked = new Set<string>();
-      if (this.config.settings.peek().unusedImages === 'ask') {
-        for (const p of notes) {
-          const text = await this.noteText(p);
-          if (text !== null) for (const t of imageTargets(text, p)) if (!isWithin(t, at)) linked.add(t);
-        }
-      }
-      let item: TrashItem | null;
+    await this.exclusive(async () => {
       try {
-        item = await this.trash.take(at, node?.kind ?? 'file');
-      } catch (e) {
-        this.report(e);
-        return false;
+        for (const [i, path] of paths.entries()) {
+          if (this.disposed) return;
+          const at = this.follow(path);
+          const taken = await this.takeEntry(at, linked);
+          if (taken === false) return;
+          results[i] = taken;
+          gone.push(at);
+        }
+      } finally {
+        // Before the lock goes, so the next rename or move finds the items gone.
+        if (gone.length > 0 && !this.disposed) await this.reloadTree();
       }
-      for (const t of [...this.tabs.value]) if (isWithin(t.path.value, at)) this.closeTab(t);
-      this.recent.value = this.recent.value.filter((p) => !isWithin(p, at));
-      if (this.pinned.value.some((p) => isWithin(p, at))) {
-        this.pinned.value = this.pinned.value.filter((p) => !isWithin(p, at));
-      }
-      const scope = this.scope.value;
-      if (scope !== 'folder:' && scope.startsWith('folder:') && isWithin(scope.slice(7), at)) {
-        this.scope.value = `folder:${parentOf(at)}`;
-      }
-      if (this.selected.value && isWithin(this.selected.value, at)) this.selected.value = null;
-      // Before the lock goes, so the next rename or move finds the item gone.
-      await this.reloadTree();
-      return { item, linked };
     });
-    if (done === false) return false;
-    if (done.linked.size > 0) this.pictures.offerUnused([...done.linked]).catch(this.report);
-    return done.item;
+    const unused = [...linked].filter((t) => !gone.some((g) => isWithin(t, g)));
+    if (unused.length > 0) this.pictures.offerUnused(unused).catch(this.report);
+    return results;
+  }
+
+  /**
+   * Move `at` to the Trash and drop it from tabs, lists and the selection; the tree is left for the caller to
+   * read again. `linked` gets the pictures its notes linked to. False when it failed.
+   */
+  private async takeEntry(at: string, linked: Set<string>): Promise<TrashItem | null | false> {
+    const node = findNode(this.tree.peek(), at);
+    const notes = (!node ? [] : node.kind === 'file' ? [at] : allFiles(node).map((f) => f.path)).filter(
+      (p) => fileKind(p) === 'note',
+    );
+    if (this.config.settings.peek().unusedImages === 'ask') {
+      for (const p of notes) {
+        const text = await this.noteText(p);
+        if (text !== null) for (const t of imageTargets(text, p)) if (!isWithin(t, at)) linked.add(t);
+      }
+    }
+    let item: TrashItem | null;
+    try {
+      item = await this.trash.take(at, node?.kind ?? 'file');
+    } catch (e) {
+      this.report(e);
+      return false;
+    }
+    for (const t of [...this.tabs.value]) if (isWithin(t.path.value, at)) this.closeTab(t);
+    this.recent.value = this.recent.value.filter((p) => !isWithin(p, at));
+    if (this.pinned.value.some((p) => isWithin(p, at))) {
+      this.pinned.value = this.pinned.value.filter((p) => !isWithin(p, at));
+    }
+    const scope = this.scope.value;
+    if (scope !== 'folder:' && scope.startsWith('folder:') && isWithin(scope.slice(7), at)) {
+      this.scope.value = `folder:${parentOf(at)}`;
+    }
+    if (this.selected.value && isWithin(this.selected.value, at)) this.selected.value = null;
+    return item;
   }
 
   private async openElsewhere(path: string): Promise<void> {

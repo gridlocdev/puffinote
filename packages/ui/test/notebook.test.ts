@@ -84,6 +84,24 @@ describe('Notebook tree selection', () => {
     nb.range.value = { anchor: 'd.md', lead: 'x.md', paths: ['d.md', 'x.md'] };
     expect(nb.selection()).toEqual(['d.md']);
   });
+  it('reads the tree once for a delete of many rows, not once per row', async () => {
+    const { store, nb } = await open(files);
+    const list = vi.spyOn(store, 'list');
+    expect(await nb.removeAll(['b.md', 'c.md', 'd.md'])).toBe(true);
+    // One reload lists the top level once; per-row reloads would list it three times.
+    expect(list.mock.calls.filter(([dir]) => dir === '')).toHaveLength(1);
+    expect(nb.tree.value.children.map((c) => c.path)).toEqual(['a']);
+  });
+
+  it('leaves out of the selection rows hidden or gone since they were selected', async () => {
+    const { nb } = await open(files);
+    nb.expanded.value = new Set(['a']);
+    nb.selected.value = 'b.md';
+    nb.range.value = { anchor: 'a/x.md', lead: 'b.md', paths: ['a/x.md', 'a/y.md', 'b.md', 'gone.md'] };
+    expect(nb.selection()).toEqual(['a/x.md', 'a/y.md', 'b.md']);
+    nb.expanded.value = new Set();
+    expect(nb.selection()).toEqual(['b.md']);
+  });
 });
 
 describe('Notebook tabs and saving', () => {
