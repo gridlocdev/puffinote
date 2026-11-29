@@ -182,6 +182,17 @@ describe('the file API', () => {
     expect(byteRange(null, 10)).toBeNull();
   });
 
+  it('gives a video a size-and-time ETag instead of hashing it on every range request', async () => {
+    await writeFile(path.join(dir, 'Notes', 'clip.mp4'), 'not really a video');
+    const res = await fetch(`${base}/file?${q({ path: 'Notes/clip.mp4' })}`, {
+      headers: { ...auth, Range: 'bytes=0-3' },
+    });
+    expect(res.status).toBe(206);
+    expect(res.headers.get('content-type')).toBe('video/mp4');
+    expect(res.headers.get('etag')).toMatch(/^W\/"/);
+    expect(await res.text()).toBe('not ');
+  });
+
   it('saves only over the version the client read', async () => {
     const url = `${base}/file?${q({ path: 'Notes/a.md' })}`;
     const etag = (await fetch(url, { headers: auth })).headers.get('etag')!;

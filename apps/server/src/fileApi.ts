@@ -153,9 +153,14 @@ export class FileApi {
     return entries;
   }
 
+  /**
+   * The file to serve and its version. With `hash: false` the version is a weak ETag from the size and time
+   * alone, so a large file the app only plays (a video, asked for in many ranges) isn't read whole each time.
+   */
   async read(
     rootId: string | null,
     rel: string | null,
+    { hash = true }: { hash?: boolean } = {},
   ): Promise<{ file: string; size: number; etag: string; modified: number }> {
     const root = this.root(rootId);
     const full = await this.resolveEntry(root, rel);
@@ -163,7 +168,10 @@ export class FileApi {
       const s = await stat(full);
       if (!s.isFile()) throw new ApiError(400, 'Not a file');
       // Hashed as a stream and served as one (server.ts), so a large file never sits in memory.
-      return { file: full, size: s.size, etag: await etagOfFile(full), modified: s.mtimeMs };
+      const etag = hash
+        ? await etagOfFile(full)
+        : `W/"${s.size.toString(36)}-${Math.trunc(s.mtimeMs).toString(36)}"`;
+      return { file: full, size: s.size, etag, modified: s.mtimeMs };
     } catch (e) {
       throw fsError(e);
     }

@@ -98,6 +98,9 @@ const MIME: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 
+/** Video types: served with a cheap ETag, since the app plays them and never saves over them. */
+const VIDEO = new Set(['.mp4', '.m4v', '.webm', '.mov', '.ogv']);
+
 /** Picture and video types a note's `![](…)` may load straight from /api/file. Anything else is served as bytes. */
 const IMAGE = new Set([
   '.svg',
@@ -200,12 +203,12 @@ async function api(
       return send(res, 200, await opts.api.list(root, q.get('path')));
     case 'GET /api/file': {
       const rel = q.get('path');
-      const { file, size, etag, modified } = await opts.api.read(root, rel);
+      const ext = path.extname(rel ?? '').toLowerCase();
+      const { file, size, etag, modified } = await opts.api.read(root, rel, { hash: !VIDEO.has(ext) });
       if (req.headers['if-none-match'] === etag) {
         res.writeHead(304, { ETag: etag, ...SECURITY_HEADERS });
         return void res.end();
       }
-      const ext = path.extname(rel ?? '').toLowerCase();
       const headers = {
         'Content-Type': IMAGE.has(ext)
           ? (MIME[ext] ?? 'application/octet-stream')
