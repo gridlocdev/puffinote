@@ -44,8 +44,14 @@ export function TabStrip({ model, nb }: { readonly model: ShellModel; readonly n
   const menu = (tab: Tab, e: MouseEvent) => {
     e.preventDefault();
     // macOS makes Ctrl+click a right-click; on a tab it selects, as ⌘-click does.
-    if (isCtrlClickMenu(e)) nb.toggleTabSelected(tab);
-    else model.openTabMenu(tab, { x: e.clientX, y: e.clientY });
+    if (isCtrlClickMenu(e)) {
+      nb.toggleTabSelected(tab);
+      return;
+    }
+    // A right-click outside the selection is about that tab alone, so the others stop being selected and a
+    // later ⌘W doesn't close them.
+    if (several && !selected.has(tab)) nb.clearTabSelection();
+    model.openTabMenu(tab, { x: e.clientX, y: e.clientY });
   };
 
   const show = (tab: Tab) => {
@@ -53,8 +59,15 @@ export function TabStrip({ model, nb }: { readonly model: ShellModel; readonly n
     if (tab.state) model.focusEditor();
   };
 
-  /** The tab the dragged ones would land before at `x`, skipping those being dragged; null for the end. */
-  const dropBefore = (x: number, moving: ReadonlySet<Tab>): Tab | null => {
+  /**
+   * The tab the dragged ones would land before at `x`, skipping those being dragged and kept on their side of
+   * the pinned tabs; null for the end.
+   */
+  const dropBefore = (x: number, group: readonly Tab[], moving: ReadonlySet<Tab>): Tab | null =>
+    nb.dropTarget(group, under(x, moving));
+
+  /** The first tab not being dragged at or after `x`'s gap; null for the end. */
+  const under = (x: number, moving: ReadonlySet<Tab>): Tab | null => {
     const byId = new Map(nb.tabs.peek().map((t) => [String(t.id), t]));
     let found = false;
     for (const el of strip.current?.querySelectorAll<HTMLElement>('[data-tab-id]') ?? []) {
@@ -80,28 +93,43 @@ export function TabStrip({ model, nb }: { readonly model: ShellModel; readonly n
     const group = several && selected.has(tab) ? nb.selectedTabs() : [tab];
     const moving = new Set(group);
     if (group.length === 1) show(tab);
+    // The strip holds the pointer until the button comes up, so the listeners live and die with it: a strip
+    // that goes away mid-drag (another layout or notebook) takes them along, and nothing moves.
+    const el = strip.current;
+    if (!el) return;
+    const id = e.pointerId;
+    el.setPointerCapture(id);
     const startX = e.clientX;
     const startY = e.clientY;
     let started = false;
-    const stop = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      setDrag(null);
-    };
+    let done = false;
     const onMove = (ev: PointerEvent) => {
       if (!started) {
         if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < DRAG_START_PX) return;
         started = true;
       }
-      setDrag({ tabs: group, x: ev.clientX, y: ev.clientY, before: dropBefore(ev.clientX, moving) });
+      setDrag({ tabs: group, x: ev.clientX, y: ev.clientY, before: dropBefore(ev.clientX, group, moving) });
     };
-    const onUp = (ev: PointerEvent) => {
-      stop();
-      if (started) nb.moveTabs(group, dropBefore(ev.clientX, moving));
+    /** Finish the press: a drop at `up`, or nothing when the pointer was cancelled or taken away. */
+    const end = (up: PointerEvent | null) => {
+      if (done) return;
+      done = true;
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onCancel);
+      el.removeEventListener('lostpointercapture', onCancel);
+      if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+      setDrag(null);
+      if (!up) return;
+      if (started) nb.moveTabs(group, dropBefore(up.clientX, group, moving));
       else if (group.length > 1) show(tab);
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    const onUp = (ev: PointerEvent) => end(ev);
+    const onCancel = () => end(null);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onCancel);
+    el.addEventListener('lostpointercapture', onCancel);
   };
   const lastTab = tabs.at(-1);
 
@@ -157,7 +185,7 @@ export function TabStrip({ model, nb }: { readonly model: ShellModel; readonly n
   };
   const pinned = tabs.filter((t) => t.pinned.value);
   return (
-    <div class="pn-tabs" role="tablist" aria-label="Open notes" aria-multiselectable="true" ref={strip}>
+    <div class="pn-tabs" role="tablist" aria-label="Open notes" ref={strip}>
       {pinned.length > 0 && (
         <div class="pn-tabs-pinned" role="presentation">
           {pinned.map(render)}

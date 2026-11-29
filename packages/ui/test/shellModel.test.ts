@@ -272,6 +272,23 @@ describe('ShellModel context menus run through the catalog', () => {
     m.session.set(null);
   });
 
+  it('keeps the whole selection on Close Others from a selected tab that is not in front', async () => {
+    const store = new MemoryStore('N', { 'a.md': '', 'b.md': '', 'c.md': '' });
+    const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
+    const m = new ShellModel();
+    m.session.set(nb);
+    const a = (await nb.openFile('a.md'))!;
+    const b = (await nb.openFile('b.md'))!;
+    await nb.openFile('c.md');
+    nb.activate(b);
+    nb.toggleTabSelected(a);
+    await m.closeTabs(a);
+    expect(nb.tabs.value.map((t) => t.path.value)).toEqual(['a.md', 'b.md']);
+    expect(nb.active.value).toBe(a);
+    expect(nb.selectedTabs().map((t) => t.path.value)).toEqual(['a.md', 'b.md']);
+    m.session.set(null);
+  });
+
   it('moves the file it was opened on, not the selected one', async () => {
     const store = new MemoryStore('N', { 'a.md': '', 'b.md': '' });
     const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });

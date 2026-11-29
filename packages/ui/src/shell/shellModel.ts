@@ -1204,7 +1204,11 @@ export class ShellModel {
     const nb = this.notebook.peek();
     if (!nb) return;
     const kept = new Set(keep ? this.tabsFor(keep) : []);
-    if (keep) nb.activate(keep);
+    if (keep) {
+      // Bringing `keep` forward would leave it selected alone; the tabs selected with it stay selected.
+      nb.activate(keep);
+      nb.tabSelection.value = [...kept].filter((t) => t !== keep);
+    }
     for (const t of [...nb.tabs.peek()]) {
       // Pinned tabs stay (PRD §7); ⌘W or the tab's own menu closes one.
       if (kept.has(t) || t.pinned.peek()) continue;

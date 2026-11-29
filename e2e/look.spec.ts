@@ -77,6 +77,38 @@ test.describe('Two layouts', () => {
     await expect(tabs.first()).toHaveAttribute('title', before[2]!);
   });
 
+  test('a right-click outside the selected tabs leaves only the tab in front selected', async ({ page }) => {
+    for (const name of ['welcome', 'empty', 'café']) await openNote(page, name);
+    const tabs = page.getByRole('tablist', { name: 'Open notes' }).getByRole('tab');
+    await expect(tabs).toHaveCount(3);
+    await tabs.nth(0).click({ modifiers: ['ControlOrMeta'] });
+    await expect(page.locator('.pn-tab-multi')).toHaveCount(2);
+    await tabs.nth(1).click({ button: 'right' });
+    await expect(page.getByRole('menuitem', { name: 'Close Tab' })).toBeVisible();
+    await expect(page.locator('.pn-tab-multi')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+KeyW');
+    await expect(tabs).toHaveCount(2);
+  });
+
+  test('a cancelled tab drag puts nothing down', async ({ page }) => {
+    for (const name of ['welcome', 'empty', 'café']) await openNote(page, name);
+    const tabs = page.getByRole('tablist', { name: 'Open notes' }).getByRole('tab');
+    await expect(tabs).toHaveCount(3);
+    const names = () => tabs.evaluateAll((els) => els.map((el) => el.getAttribute('title')));
+    const before = await names();
+    const from = (await tabs.nth(0).boundingBox())!;
+    const to = (await tabs.nth(2).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width * 0.8, to.y + to.height / 2, { steps: 8 });
+    await expect(page.locator('.pn-drag-ghost')).toBeVisible();
+    await page.locator('.pn-tabs').dispatchEvent('pointercancel');
+    await expect(page.locator('.pn-drag-ghost')).toHaveCount(0);
+    await page.mouse.up();
+    expect(await names()).toEqual(before);
+  });
+
   test('⇧⌘T brings back the tab closed last, in its place', async ({ page }) => {
     await openNote(page, 'welcome');
     await openNote(page, 'empty');

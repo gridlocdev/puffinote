@@ -775,6 +775,26 @@ export class Notebook {
     this.tabSelection.value = rest.slice(1);
   }
 
+  /** Leave just the tab in front selected (a right-click on a tab outside the selection, PRD §7). */
+  clearTabSelection(): void {
+    if (this.tabSelection.peek().length > 0) this.tabSelection.value = [];
+  }
+
+  /**
+   * Where `moving` would really land if dropped before `before` (null for the end), given that pinned tabs stay
+   * ahead of the others (PRD §7): unpinned tabs dropped among the pinned ones land before the first unpinned
+   * tab, and pinned tabs dropped among the unpinned ones land there too, at the end of the pinned group. A
+   * group with both kinds keeps `before`; each kind lands in its own group.
+   */
+  dropTarget(moving: readonly Tab[], before: Tab | null): Tab | null {
+    const pinned = moving.filter((t) => t.pinned.peek()).length;
+    if (pinned > 0 && pinned < moving.length) return before;
+    const set = new Set(moving);
+    const firstUnpinned = this.tabs.peek().find((t) => !set.has(t) && !t.pinned.peek()) ?? null;
+    if (pinned === 0) return before?.pinned.peek() ? firstUnpinned : before;
+    return before?.pinned.peek() ? before : firstUnpinned;
+  }
+
   /**
    * Move `moving` (in their strip order) to just before `before`, or to the end when it is null: a drag along
    * the strip (PRD §7). Pinned tabs stay ahead of the others.

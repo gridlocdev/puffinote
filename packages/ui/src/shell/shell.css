@@ -482,6 +482,15 @@
   right: -3px;
 }
 
+/* At either end of a group the scrolling part would clip a bar in the gap, so it sits just inside the tab. */
+.pn-tab-drop-before:first-child::before {
+  left: 1px;
+}
+
+.pn-tab-drop-after:last-child::after {
+  right: 1px;
+}
+
 /* ----- Library layout ----- */
 
 .pn-library {

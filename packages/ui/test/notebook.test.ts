@@ -276,6 +276,25 @@ describe('Notebook tab selection', () => {
     expect(nb.tabSelection.value).toEqual([]);
   });
 
+  it("keeps a drop on the dragged tabs' side of the pinned ones", async () => {
+    const { nb, tabs } = await four();
+    const [a, b, c, d] = tabs;
+    nb.setTabPinned(a!, true);
+    nb.setTabPinned(b!, true);
+    // Strip: a* b* c d. Unpinned tabs dropped among the pinned land before the first other unpinned tab.
+    expect(nb.dropTarget([d!], a!)).toBe(c);
+    expect(nb.dropTarget([c!, d!], b!)).toBeNull();
+    expect(nb.dropTarget([d!], c!)).toBe(c);
+    // Pinned tabs dropped among the unpinned land at the end of the pinned group.
+    expect(nb.dropTarget([a!], d!)).toBe(c);
+    expect(nb.dropTarget([a!], null)).toBe(c);
+    expect(nb.dropTarget([b!], a!)).toBe(a);
+    // A group with both kinds keeps the spot; each kind lands in its own group.
+    expect(nb.dropTarget([a!, d!], c!)).toBe(c);
+    nb.moveTabs([d!], nb.dropTarget([d!], a!));
+    expect(names(nb.tabs.value)).toEqual(['a.md', 'b.md', 'd.md', 'c.md']);
+  });
+
   it('moves several tabs together, keeping their order and the pinned ones first', async () => {
     const { nb, tabs } = await four();
     const [a, b, c, d] = tabs;
