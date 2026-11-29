@@ -482,6 +482,14 @@ export class ShellModel {
    * Put the keyboard in the note in front, once it has drawn. A dialog that came up in the meantime keeps the
    * keyboard: on a slow NAS, ⌘N's note can land after the user opened Quick Open.
    */
+  /** Show the tab `delta` steps along and, as a click on it does, put the keyboard in its note. */
+  cycleTab(delta: number): void {
+    const book = this.notebook.peek();
+    if (!book) return;
+    book.cycleTab(delta);
+    if (book.active.peek()?.state) this.focusEditor();
+  }
+
   focusEditor(): void {
     // On a narrow screen the rail's panel floats over the note, so it steps aside when the note takes the keyboard.
     if (this.layout.peek() === 'rail' && narrowScreen()) this.panelTucked.value = true;
@@ -2169,7 +2177,7 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       alternates: ['ctrl+tab'],
       global: true,
       enabled: () => (nb()?.tabs.peek().length ?? 0) > 1,
-      run: () => nb()?.cycleTab(1),
+      run: () => m.cycleTab(1),
     },
     {
       id: 'shell.previousTab',
@@ -2180,7 +2188,7 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       alternates: ['ctrl+shift+tab'],
       global: true,
       enabled: () => (nb()?.tabs.peek().length ?? 0) > 1,
-      run: () => nb()?.cycleTab(-1),
+      run: () => m.cycleTab(-1),
     },
     {
       id: 'shell.focusTree',
