@@ -235,6 +235,14 @@ export function SearchPanel({ model, nb }: { readonly model: ShellModel; readonl
                 setIndex(i);
                 open(h).catch(nb.report);
               }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                setIndex(i);
+                model.openSearchHitMenu(h.path, () => void open(h).catch(nb.report), {
+                  x: e.clientX,
+                  y: e.clientY,
+                });
+              }}
             >
               {h.inTitle ? (
                 <span class="pn-hit-file">

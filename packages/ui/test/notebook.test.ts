@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryStore } from '../src/platform/memoryStore.ts';
 import { Notebook, sessionPath } from '../src/notebook/notebook.ts';
 import { memoryPrefs } from '../src/notebook/settings.ts';
-import { filterTree, visibleRows } from '../src/notebook/tree.ts';
+import { filterTree, rowAfterRemoval, rowRange, topmostPaths, visibleRows } from '../src/notebook/tree.ts';
 import { outlineOf } from '@puffinote/markdown';
 
 const text = async (store: MemoryStore, path: string) =>
@@ -39,6 +39,50 @@ describe('Notebook tree', () => {
     expect(r.matches).toBe(2); // the plans folder and plans.md
     expect([...r.opened]).toEqual(['work']);
     expect(visibleRows(r.tree, r.opened).map((x) => x.node.path)).toEqual(['work', 'work/plans', 'plans.md']);
+  });
+});
+
+describe('Notebook tree selection', () => {
+  const files = { 'a/x.md': '', 'a/y.md': '', 'b.md': '', 'c.md': '', 'd.md': '' };
+
+  it('selects the visible rows between two, in either direction', async () => {
+    const { nb } = await open(files);
+    const rows = visibleRows(nb.tree.value, new Set(['a']));
+    expect(rowRange(rows, 'a/y.md', 'c.md')).toEqual(['a/y.md', 'b.md', 'c.md']);
+    expect(rowRange(rows, 'c.md', 'a')).toEqual(['a', 'a/x.md', 'a/y.md', 'b.md', 'c.md']);
+    expect(rowRange(rows, 'gone.md', 'b.md')).toEqual(['b.md']);
+    expect(topmostPaths(['a/x.md', 'a', 'b.md', 'b.md'])).toEqual(['a', 'b.md']);
+  });
+
+  it('picks the row below what was deleted, or above it at the bottom', async () => {
+    const { nb } = await open(files);
+    const rows = visibleRows(nb.tree.value, new Set(['a']));
+    expect(rowAfterRemoval(rows, ['b.md'])).toBe('c.md');
+    expect(rowAfterRemoval(rows, ['a'])).toBe('b.md');
+    expect(rowAfterRemoval(rows, ['b.md', 'c.md'])).toBe('d.md');
+    expect(rowAfterRemoval(rows, ['d.md'])).toBe('c.md');
+    expect(rowAfterRemoval(rows, ['c.md', 'd.md'])).toBe('b.md');
+    expect(rowAfterRemoval(rows, ['elsewhere.md'])).toBeNull();
+  });
+
+  it('selects the next row after deleting the selected one', async () => {
+    const { nb } = await open(files);
+    nb.selected.value = 'b.md';
+    expect(await nb.remove('b.md')).toBe(true);
+    expect(nb.selected.value).toBe('c.md');
+  });
+
+  it('deletes every selected row at once and selects the row below them', async () => {
+    const { nb } = await open(files);
+    nb.selected.value = 'c.md';
+    nb.range.value = { anchor: 'a', lead: 'c.md', paths: ['a', 'b.md', 'c.md'] };
+    expect(nb.selection()).toEqual(['a', 'b.md', 'c.md']);
+    expect(await nb.removeAll(nb.selection())).toBe(true);
+    expect(nb.tree.value.children.map((c) => c.path)).toEqual(['d.md']);
+    expect(nb.selected.value).toBe('d.md');
+    // Selecting a row any other way leaves just that row selected.
+    nb.range.value = { anchor: 'd.md', lead: 'x.md', paths: ['d.md', 'x.md'] };
+    expect(nb.selection()).toEqual(['d.md']);
   });
 });
 

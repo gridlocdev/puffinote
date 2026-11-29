@@ -66,6 +66,25 @@ test.describe('Keeping up with the folder', () => {
     await expect.poll(() => readDataIfThere('Empty.md')).not.toBeNull();
   });
 
+  test('Shift+click selects a run of rows, and Delete moves them all to the Trash and selects the row below', async ({
+    page,
+  }) => {
+    const tree = page.getByRole('tree', { name: 'Files' });
+    const row = (name: string) => tree.getByRole('treeitem', { name });
+    await row('Café ☕ notes.md').click({ modifiers: ['Alt'] });
+    await row('Empty.md').click({ modifiers: ['Shift'] });
+    await expect(row('Café ☕ notes.md')).toHaveAttribute('aria-selected', 'true');
+    await expect(row('Empty.md')).toHaveAttribute('aria-selected', 'true');
+    await expect(row('Welcome.md')).toHaveAttribute('aria-selected', 'false');
+    await expect(page.getByRole('tab')).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+Backspace');
+    const dialog = page.getByRole('dialog', { name: 'Delete 2 items?' });
+    await dialog.getByRole('button', { name: /Delete|Move to Trash/ }).click();
+    await expect.poll(() => readDataIfThere('Empty.md')).toBeUndefined();
+    await expect.poll(() => readDataIfThere('Café ☕ notes.md')).toBeUndefined();
+    await expect(row('Welcome.md')).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('Move To a folder that has a note of the same name offers to rename the one moving', async ({
     page,
   }) => {

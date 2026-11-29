@@ -25,7 +25,7 @@
 | Open a link                  | `⌘`-click                | `Ctrl`-click                          |
 | Preview a picture            | click it                 | click it                              |
 
-In the file tree and the Outline and Recent panels, `↑` / `↓` move the current item, `Home` and `End` go to the first and last, and `Enter` opens it. Each is one stop for `Tab`.
+In the file tree and the Outline and Recent panels, `↑` / `↓` move the current item, `Home` and `End` go to the first and last, and `Enter` opens it. Each is one stop for `Tab`. In the file tree, `Shift`-click or `⇧↑` / `⇧↓` selects every row from the last one clicked, and `⌘`-click (`Ctrl`-click off macOS) adds or takes out one row; Delete…, `⌘⌫` and a drag then act on all of them.
 
 In any dialog, `⌘↵` (`Ctrl+Enter` off macOS) presses its default button (Rename, Done, Move to Trash) from whichever control has the keyboard, as a click would; it does nothing while that button is dimmed, and in a question whose default would delete or cancel (Empty Trash, Move to Trash).
 

@@ -37,7 +37,10 @@ import {
   findNode,
   loadTree,
   noteFileName,
+  rowAfterRemoval,
   stateDir,
+  topmostPaths,
+  visibleRows,
   type FileStat,
   type TreeNode,
 } from './tree.ts';
@@ -136,12 +139,24 @@ export interface ClosedTab {
   readonly caret: number | null;
 }
 
+/** A run of rows selected in the tree (PRD §6.1): Shift+click from `anchor`, or ⌘-click, ending on `lead`. */
+export interface SelectionRange {
+  readonly anchor: string;
+  readonly lead: string;
+  readonly paths: readonly string[];
+}
+
 export class Notebook {
   readonly store: NotebookStore;
   readonly tree = signal<TreeNode>(emptyTree);
   readonly expanded = signal<ReadonlySet<string>>(new Set());
   /** The tree's selected row (where New Note goes, what F2 renames). */
   readonly selected = signal<string | null>(null);
+  /**
+   * Rows selected with Shift+click or ⌘-click alongside `selected` (PRD §6.1). It counts only while `selected`
+   * is still its `lead`: any other way of selecting a row leaves just that row selected.
+   */
+  readonly range = signal<SelectionRange | null>(null);
   readonly tabs = signal<readonly Tab[]>([]);
   readonly active = signal<Tab | null>(null);
   readonly sidebarCollapsed = signal(false);
@@ -1275,10 +1290,57 @@ export class Notebook {
    * its own Trash, the status bar says so with an Undo button.
    */
   async remove(path: string): Promise<boolean> {
+    const next = this.selectionAfter([path]);
     const result = await this.deleteEntry(path);
     if (result === false) return false;
+    next();
     if (result) this.trash.offerUndo([result], `Moved “${baseName(path)}” to the notebook’s Trash.`);
     return true;
+  }
+
+  /** The rows selected in the tree: the range when there is one, else the selected row. */
+  selection(): string[] {
+    const sel = this.selected.peek();
+    if (sel === null) return [];
+    const range = this.range.peek();
+    return range?.lead === sel && range.paths.includes(sel) ? [...range.paths] : [sel];
+  }
+
+  /**
+   * Delete several files and folders at once (the shell confirms first), one Undo for them all. False when any
+   * of them failed; those before it stay deleted.
+   */
+  async removeAll(paths: readonly string[]): Promise<boolean> {
+    const top = topmostPaths(paths);
+    if (top.length === 1) return this.remove(top[0]!);
+    const next = this.selectionAfter(top);
+    const items: TrashItem[] = [];
+    let ok = true;
+    for (const p of top) {
+      const result = await this.deleteEntry(p);
+      if (result === false) {
+        ok = false;
+        break;
+      }
+      if (result) items.push(result);
+    }
+    next();
+    if (items.length > 0) this.trash.offerUndo(items, `Moved ${items.length} items to the notebook’s Trash.`);
+    return ok;
+  }
+
+  /**
+   * After a delete of `gone`, select the row that was below them, as Finder does (PRD §6.1), when the selected
+   * row was one of them. Call before deleting; run the result after.
+   */
+  private selectionAfter(gone: readonly string[]): () => void {
+    const sel = this.selected.peek();
+    if (sel === null || !gone.some((g) => isWithin(sel, g))) return () => undefined;
+    const next = rowAfterRemoval(visibleRows(this.tree.peek(), this.expanded.peek()), gone);
+    return () => {
+      if (this.disposed || this.selected.peek() !== null) return;
+      if (next !== null && findNode(this.tree.peek(), next)) this.selected.value = next;
+    };
   }
 
   /**

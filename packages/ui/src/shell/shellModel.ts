@@ -25,6 +25,7 @@ import {
   findNode,
   hasFolders,
   noteFileName,
+  topmostPaths,
   type TreeNode,
 } from '../notebook/tree.ts';
 import {
@@ -144,6 +145,7 @@ const NOTEBOOK_ONLY = new Set([
   'shell.unusedPictures',
   'shell.downloadNotebook',
   'shell.revealActive',
+  'shell.showInSidebar',
   'shell.refresh',
   'shell.nextTab',
   'shell.previousTab',
@@ -642,11 +644,40 @@ export class ShellModel {
     this.open({ kind: 'menu', x: at.x, y: at.y, items });
   }
 
-  /** A tab's right-click menu: pin it, or close it, the others, or all of them. */
+  /**
+   * Show `path` in the file tree (PRD §6.1): the Files panel, its folders opened and the row selected, with the
+   * keyboard on it. In the library layout, its folder in the note list.
+   */
+  showInSidebar(path: string): void {
+    const nb = this.notebook.peek();
+    if (!nb) return;
+    if (this.layout.peek() === 'library') {
+      this.showPanel('files');
+      nb.reveal(path);
+      nb.scope.value = `folder:${parentOf(path)}`;
+      return;
+    }
+    // Filter's tree may leave the row out, so it's the Files panel.
+    nb.panel.value = 'files';
+    nb.reveal(path);
+    this.focusTree();
+  }
+
+  /** A search result's right-click menu: open it, or show it in the sidebar. */
+  openSearchHitMenu(path: string, open: () => void, at: { x: number; y: number }): void {
+    const items: MenuItem[] = [
+      { label: 'Open', run: open },
+      this.commandItem('shell.showInSidebar', { path }),
+    ];
+    this.open({ kind: 'menu', x: at.x, y: at.y, items });
+  }
+
+  /** A tab's right-click menu: pin it, show it in the sidebar, or close it, the others, or all of them. */
   openTabMenu(tab: Tab, at: { x: number; y: number }): void {
     const target = { tabId: tab.id };
     const items = [
       this.commandItem('shell.pinTab', target, { label: tab.pinned.peek() ? 'Unpin Tab' : 'Pin Tab' }),
+      this.commandItem('shell.showInSidebar', target),
       null,
       this.commandItem('shell.closeTab', target, { shortcut: undefined }),
       this.commandItem('shell.closeOtherTabs', target),
@@ -1403,41 +1434,62 @@ export class ShellModel {
     if (next !== null) await nb.rename(path, next);
   }
 
-  async remove(path: string): Promise<void> {
+  /**
+   * Delete… from the tree: `path`, or every selected row when `path` is one of several selected (PRD §6.1).
+   */
+  async removeSelection(path: string): Promise<void> {
     const nb = this.notebook.peek();
     if (!nb || !path) return;
-    const node = findNode(nb.tree.peek(), path);
-    const what = node?.kind === 'dir' ? 'folder and everything in it' : 'file';
+    const selection = nb.selection();
+    await this.remove(selection.length > 1 && selection.includes(path) ? selection : [path]);
+  }
+
+  async remove(given: string | readonly string[]): Promise<void> {
+    const nb = this.notebook.peek();
+    const paths = topmostPaths(typeof given === 'string' ? [given] : given).filter((p) => p !== '');
+    if (!nb || paths.length === 0) return;
+    const nodes = paths.map((p) => findNode(nb.tree.peek(), p));
+    const anyDir = nodes.some((n) => n?.kind === 'dir');
+    const what =
+      paths.length > 1
+        ? `${paths.length} items${anyDir ? ', and everything in their folders,' : ''}`
+        : anyDir
+          ? 'folder and everything in it'
+          : 'file';
+    const subject = `The ${what} will be`;
     let message = nb.trash.available
-      ? `The ${what} will be moved to the notebook’s Trash, where Show Trash… can restore it.`
-      : `The ${what} will be moved to the Trash.`;
-    // Its tabs close without saving, so say what that loses.
-    const unsaved = nb.dirtyTabs.filter((t) => isWithin(t.path.peek(), path)).length;
+      ? `${subject} moved to the notebook’s Trash, where Show Trash… can restore ${paths.length > 1 ? 'them' : 'it'}.`
+      : `${subject} moved to the Trash.`;
+    const inside = (p: string) => paths.some((g) => isWithin(p, g));
+    // Their tabs close without saving, so say what that loses.
+    const unsaved = nb.dirtyTabs.filter((t) => inside(t.path.peek())).length;
     if (unsaved > 0) {
       message += ` ${unsaved} ${unsaved === 1 ? 'note has' : 'notes have'} unsaved changes that will be lost.`;
     }
-    // Pictures in it that other notes show go missing from them (as Delete Picture says, PRD §10.6).
-    let showing: string[] = [];
+    // Pictures in them that other notes show go missing from them (as Delete Picture says, PRD §10.6).
+    const showing = new Set<string>();
     try {
-      showing = await nb.pictures.notesShowingPicturesIn(path);
+      for (const p of paths) for (const n of await nb.pictures.notesShowingPicturesIn(p)) showing.add(n);
     } catch {
       message += ' Puffinote couldn’t check which notes show pictures in it.';
     }
     if (this.notebook.peek() !== nb) return;
-    if (showing.length > 0) {
-      const it = node?.kind === 'dir' ? 'pictures in it' : 'it';
-      message += ` ${showing.length === 1 ? 'This note shows' : 'These notes show'} ${it}:`;
+    // A note being deleted along with them doesn't count.
+    const listed = [...showing].filter((n) => !inside(n));
+    if (listed.length > 0) {
+      const it = paths.length > 1 ? 'pictures among them' : anyDir ? 'pictures in it' : 'it';
+      message += ` ${listed.length === 1 ? 'This note shows' : 'These notes show'} ${it}:`;
     }
     const answer = await this.confirm({
-      title: `Delete “${baseName(path)}”?`,
+      title: paths.length > 1 ? `Delete ${paths.length} items?` : `Delete “${baseName(paths[0]!)}”?`,
       message,
-      list: showing.map((p) => p.replace(/\.[^./]+$/, '')),
+      list: listed.map((p) => p.replace(/\.[^./]+$/, '')),
       buttons: [
         { label: 'Cancel', value: 'cancel' },
         { label: 'Move to Trash', value: 'delete', kind: 'danger' },
       ],
     });
-    if (answer === 'delete') await nb.remove(path);
+    if (answer === 'delete') await nb.removeAll(paths);
   }
 
   /** Show Trash… (PRD §6.1): what the notebook's Trash holds, to restore, or say it is empty. */
@@ -1841,7 +1893,7 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       group: 'File',
       icon: 'trash-2',
       enabled: (t) => !!pathOf(t),
-      run: (t) => m.remove(pathOf(t)!),
+      run: (t) => m.removeSelection(pathOf(t)!),
     },
     {
       id: 'shell.deleteNote',
@@ -1945,12 +1997,21 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       group: 'Go',
       enabled: hasTab,
       run: () => {
-        const n = nb();
         const t = tab();
-        if (!n || !t) return;
-        m.showPanel('files');
-        n.reveal(t.path.peek());
-        if (m.layout.peek() === 'library') n.scope.value = `folder:${parentOf(t.path.peek())}`;
+        if (t) m.showInSidebar(t.path.peek());
+      },
+    },
+    {
+      id: 'shell.showInSidebar',
+      title: 'Show in Sidebar',
+      description: 'Show the file in the file tree, with the keyboard on it.',
+      group: 'Go',
+      hidden: true,
+      // A context menu names a file or a tab; from the keyboard it's the note in front.
+      enabled: (t) => hasNb() && !!(t?.path ?? tabOf(t)),
+      run: (t) => {
+        const path = t?.path ?? tabOf(t)?.path.peek();
+        if (path) m.showInSidebar(path);
       },
     },
     {

@@ -165,6 +165,45 @@ export function visibleRows(root: TreeNode, expanded: ReadonlySet<string>): Tree
 }
 
 /**
+ * The paths of the visible rows from `anchor` to `lead`, both included, in tree order (Shift+click, PRD §6.1).
+ * Just `lead` when `anchor` isn't a visible row; nothing when `lead` isn't one.
+ */
+export function rowRange(rows: readonly TreeRow[], anchor: string, lead: string): string[] {
+  const a = rows.findIndex((r) => r.node.path === anchor);
+  const b = rows.findIndex((r) => r.node.path === lead);
+  if (b < 0) return [];
+  if (a < 0) return [lead];
+  const [from, to] = a <= b ? [a, b] : [b, a];
+  return rows.slice(from, to + 1).map((r) => r.node.path);
+}
+
+/** The paths in `paths` that no other one holds: deleting or moving a folder takes what is in it along. */
+export function topmostPaths(paths: readonly string[]): string[] {
+  const unique = [...new Set(paths)];
+  return unique.filter((p) => !unique.some((q) => q !== p && isWithin(p, q)));
+}
+
+/**
+ * The row to select once `gone` leave the tree (PRD §6.1): the first visible row below the last of them that
+ * isn't going too, or, at the bottom, the nearest one above the first of them. Null when none is left, or when
+ * none of `gone` is a visible row.
+ */
+export function rowAfterRemoval(rows: readonly TreeRow[], gone: readonly string[]): string | null {
+  const going = (p: string) => gone.some((g) => isWithin(p, g));
+  let first = -1;
+  let last = -1;
+  rows.forEach((r, i) => {
+    if (!going(r.node.path)) return;
+    if (first < 0) first = i;
+    last = i;
+  });
+  if (last < 0) return null;
+  for (let i = last + 1; i < rows.length; i++) if (!going(rows[i]!.node.path)) return rows[i]!.node.path;
+  for (let i = first - 1; i >= 0; i--) if (!going(rows[i]!.node.path)) return rows[i]!.node.path;
+  return null;
+}
+
+/**
  * The Filter panel's tree (PRD §6.3): entries whose whole name (extension included) contains `query`,
  * case-insensitively, plus the folders above them and everything inside a matching folder. `opened` gets the
  * folders that lead to a match, so the match is a row you can see.

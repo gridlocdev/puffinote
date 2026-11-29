@@ -124,4 +124,33 @@ test.describe('Finding things', () => {
         .first(),
     ).toBeVisible();
   });
+
+  test('Show in Sidebar on a search result selects its note in the file tree', async ({ page }) => {
+    await page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: 'Search' }).click();
+    await page.keyboard.type('rain jacket');
+    await page
+      .getByRole('complementary')
+      .getByText(/Rain jacket/)
+      .first()
+      .click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Show in Sidebar' }).click();
+    const tree = page.getByRole('tree', { name: 'Files' });
+    await expect(tree.getByRole('treeitem', { name: 'Packing list.md' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(tree.getByRole('treeitem', { name: 'Trips' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('Show in Sidebar on a tab selects its note in the file tree', async ({ page }) => {
+    await openNote(page, 'packing');
+    await page.getByRole('tab', { name: /Packing list/ }).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Show in Sidebar' }).click();
+    const tree = page.getByRole('tree', { name: 'Files' });
+    await expect(tree.getByRole('treeitem', { name: 'Packing list.md' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(tree).toBeFocused();
+  });
 });

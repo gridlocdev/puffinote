@@ -1,8 +1,16 @@
 import { after, type Cancel, nextFrame } from '../schedule.ts';
+import { batch } from '@preact/signals';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isMac } from '../commands/shortcut.ts';
 import type { Notebook } from '../notebook/notebook.ts';
-import { fileKind, visibleRows, type TreeNode, type TreeRow } from '../notebook/tree.ts';
+import {
+  fileKind,
+  rowRange,
+  topmostPaths,
+  visibleRows,
+  type TreeNode,
+  type TreeRow,
+} from '../notebook/tree.ts';
 import { baseName, parentOf } from '../platform/paths.ts';
 import { useFileDrop } from './fileDrop.ts';
 import { Icon } from './Icon.tsx';
@@ -17,7 +25,8 @@ const SCROLL_HOLD_MS = 500;
 const SCROLL_MAX_PX = 14;
 
 interface DragState {
-  readonly path: string;
+  /** The rows being dragged: the one under the pointer, or every selected row when it is one of them. */
+  readonly paths: readonly string[];
   readonly x: number;
   readonly y: number;
   /** Where a drop would land, or null when it would do nothing. */
@@ -44,17 +53,43 @@ export function FileTree(props: {
   const showExt = nb.config.settings.value.showFileExtensions;
   const doubleClick = nb.config.settings.value.treeClick === 'double';
   const selIndex = rows.findIndex((r) => r.node.path === selected);
+  const range = nb.range.value;
+  // Shift+click and ⌘-click select several rows (PRD §6.1); any other selection is just the selected row.
+  const selectedPaths: ReadonlySet<string> = new Set(
+    range && range.lead === selected ? range.paths : selected !== null ? [selected] : [],
+  );
   const ref = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const typeAhead = useRef({ text: '', at: 0 });
   const suppressClick = useRef(false);
 
   useLayoutEffect(() => {
-    ref.current?.querySelector('.pn-row[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+    const lead =
+      selected === null ? null : ref.current?.querySelector(`[data-path="${CSS.escape(selected)}"]`);
+    lead?.scrollIntoView({ block: 'nearest' });
   }, [selected, rows.length]);
 
   const select = (row: TreeRow | undefined) => {
     if (row) nb.selected.value = row.node.path;
+  };
+
+  /** Select from the range's anchor (or the selected row) to `path`: Shift+click and Shift+↑/↓. */
+  const extendTo = (path: string) => {
+    const anchor = (range && range.lead === selected ? range.anchor : selected) ?? path;
+    batch(() => {
+      nb.selected.value = path;
+      nb.range.value = { anchor, lead: path, paths: rowRange(rows, anchor, path) };
+    });
+  };
+
+  /** Add `path` to the selection, or take it out: ⌘-click (Ctrl+click off macOS). */
+  const toggle = (path: string) => {
+    const paths = rows.map((r) => r.node.path).filter((p) => selectedPaths.has(p) !== (p === path));
+    const lead = paths.includes(path) ? path : (paths.at(-1) ?? null);
+    batch(() => {
+      nb.selected.value = lead;
+      nb.range.value = lead === null ? null : { anchor: lead, lead, paths };
+    });
   };
 
   /** A plain click that opens a note or folder (not ⌥-click, and not when rows open with a double click). */
@@ -77,13 +112,15 @@ export function FileTree(props: {
     if (e.metaKey || e.ctrlKey) {
       if ((e.key === 'Backspace' || e.key === 'Delete') && selected) {
         e.preventDefault();
-        model.remove(selected).catch(model.report);
+        model.removeSelection(selected).catch(model.report);
       }
       return;
     }
     const go = (i: number) => {
       e.preventDefault();
-      select(rows[Math.max(0, Math.min(rows.length - 1, i))]);
+      const to = rows[Math.max(0, Math.min(rows.length - 1, i))];
+      if (to && e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) extendTo(to.node.path);
+      else select(to);
     };
     switch (e.key) {
       case 'ArrowDown':
@@ -139,7 +176,7 @@ export function FileTree(props: {
         return;
       case 'Delete':
         e.preventDefault();
-        if (row) model.remove(row.node.path).catch(model.report);
+        if (row) model.removeSelection(row.node.path).catch(model.report);
         return;
       case 'ContextMenu':
         e.preventDefault();
@@ -185,7 +222,9 @@ export function FileTree(props: {
 
   // ----- Drag to move -----
   function onPointerDown(e: PointerEvent, node: TreeNode) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.shiftKey || e.metaKey || e.ctrlKey) return;
+    // Dragging a selected row takes every selected row along; the rows inside a selected folder go with it.
+    const paths = selectedPaths.has(node.path) ? topmostPaths([...selectedPaths]) : [node.path];
     const startX = e.clientX;
     const startY = e.clientY;
     let started = false;
@@ -224,7 +263,7 @@ export function FileTree(props: {
         tree.scrollTop += speed;
         if (tree.scrollTop !== before) {
           const { dir } = targetAt(lastPointer.x, lastPointer.y);
-          setDrag({ path: node.path, x: lastPointer.x, y: lastPointer.y, target: dir });
+          setDrag({ paths, x: lastPointer.x, y: lastPointer.y, target: dir });
         }
       }
       scrollFrame = nextFrame(tick);
@@ -244,7 +283,10 @@ export function FileTree(props: {
       const row =
         path !== undefined ? (rowsRef.current.find((r) => r.node.path === path)?.node ?? null) : null;
       const dir = row ? (row.kind === 'dir' ? row.path : parentOf(row.path)) : root.path;
-      return { dir: nb.canMove(node.path, dir) ? dir : null, row };
+      // Rows already in that folder stay put; the drop needs one that would move and none that can't go there.
+      const moving = paths.filter((p) => parentOf(p) !== dir);
+      const ok = moving.length > 0 && moving.every((p) => nb.canMove(p, dir));
+      return { dir: ok ? dir : null, row };
     };
     const onMove = (ev: PointerEvent) => {
       if (!started) {
@@ -253,7 +295,7 @@ export function FileTree(props: {
         suppressClick.current = true;
       }
       const { dir, row } = targetAt(ev.clientX, ev.clientY);
-      setDrag({ path: node.path, x: ev.clientX, y: ev.clientY, target: dir });
+      setDrag({ paths, x: ev.clientX, y: ev.clientY, target: dir });
       lastPointer = { x: ev.clientX, y: ev.clientY };
       if (!scrollFrame && edgeSpeed(ev.clientY) !== 0) scrollFrame = nextFrame(tick);
       // A closed folder held under the pointer opens, so you can aim inside it.
@@ -273,7 +315,7 @@ export function FileTree(props: {
       setDrag(null);
       if (drop && started && ev) {
         const { dir } = targetAt(ev.clientX, ev.clientY);
-        if (dir !== null) nb.move(node.path, dir).catch(nb.report);
+        if (dir !== null) moveAll(paths, dir);
       }
       after(0, () => (suppressClick.current = false));
     };
@@ -289,6 +331,29 @@ export function FileTree(props: {
     window.addEventListener('pointerup', onUp);
     window.addEventListener('keydown', onKey, true);
   }
+  /** Move the dragged rows into `dir` one at a time, in tree order, keeping them selected where they land. */
+  function moveAll(paths: readonly string[], dir: string) {
+    const run = async () => {
+      const landed: string[] = [];
+      for (const p of paths) {
+        if (parentOf(p) === dir) {
+          landed.push(p);
+          continue;
+        }
+        const to = await nb.move(p, dir);
+        if (to !== null) landed.push(to);
+      }
+      if (paths.length > 1 && landed.length > 0) {
+        const lead = landed.at(-1)!;
+        batch(() => {
+          nb.selected.value = lead;
+          nb.range.value = { anchor: landed[0]!, lead, paths: landed };
+        });
+      }
+    };
+    run().catch(nb.report);
+  }
+
   // The drag's listeners outlive renders; they read the current open folders and rows through these.
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
@@ -322,6 +387,7 @@ export function FileTree(props: {
       role="tree"
       tabIndex={0}
       aria-label={props.label}
+      aria-multiselectable="true"
       aria-activedescendant={selIndex >= 0 ? `pn-tree-${selIndex}` : undefined}
       onKeyDown={onKeyDown}
       onClick={(e) => {
@@ -343,11 +409,11 @@ export function FileTree(props: {
           <div
             key={n.path}
             id={`pn-tree-${i}`}
-            class={`pn-row${n.path === activePath ? ' pn-row-active' : ''}${dropTarget === n.path ? ' pn-drop' : ''}${drag?.path === n.path ? ' pn-row-dragged' : ''}`}
+            class={`pn-row${n.path === activePath ? ' pn-row-active' : ''}${dropTarget === n.path ? ' pn-drop' : ''}${drag?.paths.includes(n.path) ? ' pn-row-dragged' : ''}`}
             role="treeitem"
             aria-level={row.depth + 1}
             aria-expanded={n.kind === 'dir' ? row.expanded : undefined}
-            aria-selected={n.path === selected}
+            aria-selected={selectedPaths.has(n.path)}
             aria-label={n.name}
             data-path={n.path}
             title={n.path}
@@ -357,9 +423,19 @@ export function FileTree(props: {
               // A click that opens a note sends the keyboard to the editor, so the tree doesn't take it and no
               // row flashes the selection's accent. A folder click keeps the keyboard in the tree.
               if (opensOnClick(e) && n.kind === 'file') e.preventDefault();
+              // Shift+click would select the page's text between the clicks.
+              if (e.shiftKey) e.preventDefault();
             }}
             onClick={(e) => {
               if (suppressClick.current) return;
+              // Shift+click selects the rows from the last one clicked; ⌘-click (Ctrl+click off macOS) adds or
+              // takes out one row. Neither opens anything, and the keyboard goes to the tree (PRD §6.1).
+              if (e.shiftKey || (isMac ? e.metaKey : e.ctrlKey)) {
+                if (e.shiftKey) extendTo(n.path);
+                else toggle(n.path);
+                ref.current?.focus();
+                return;
+              }
               if (opensOnClick(e)) {
                 // A note is selected once it's open. A folder is selected and opens or closes, and the keyboard
                 // stays in the tree, so the arrow keys go on from it (PRD §6.1).
@@ -393,7 +469,13 @@ export function FileTree(props: {
             }}
             onContextMenu={(e) => {
               e.preventDefault();
-              nb.selected.value = n.path;
+              // A right-click on one of several selected rows keeps them all, so Delete… takes them all.
+              if (!selectedPaths.has(n.path) || selectedPaths.size < 2) nb.selected.value = n.path;
+              else if (selected !== n.path)
+                batch(() => {
+                  nb.selected.value = n.path;
+                  nb.range.value = range && { ...range, lead: n.path };
+                });
               openMenu(n, { x: e.clientX, y: e.clientY });
             }}
           >
@@ -407,7 +489,7 @@ export function FileTree(props: {
       })}
       {drag && (
         <div class="pn-drag-ghost" style={{ transform: `translate(${drag.x + 12}px, ${drag.y + 8}px)` }}>
-          {baseName(drag.path)}
+          {drag.paths.length === 1 ? baseName(drag.paths[0]!) : `${drag.paths.length} items`}
         </div>
       )}
     </div>
