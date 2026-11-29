@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
+
+### Before you update
+
+- **Next Task Status** moved from `⌥⌘L` to `⇧⌘L`, and **Remove Checkbox** no longer has a shortcut: `⌘.` on a task line now takes off the checkbox and keeps the bullet.
 
 ### What's new
 
@@ -9,7 +13,10 @@
 - Drag tabs to reorder them. `⌘`-click or `Ctrl`-click selects several tabs, and `⌘W`, Pin Tab and a drag act on all of them.
 - Videos (`.mp4`, `.webm`, `.mov`) linked or embedded in a note play in place with their own controls, in the desktop app and on a NAS.
 - **Show in Sidebar** in the right-click menu of a tab or a search result shows that note in the file tree.
-- `just install-cli` puts the `puffinote` command on your PATH, so `puffinote Note.md` opens the note in a window that edits just that file.
+- **Open a Markdown file on its own.** The desktop app can be your default app for `.md` files. A file opened from Finder, the Dock or `puffinote Note.md` gets a window of its own with no sidebar or tabs, and nothing is written beside the file.
+- **Reopen Closed Tab** (`⇧⌘T`) brings back the last tab you closed, at its old place with its pin, view and caret, even if the note was moved or renamed since.
+- **Move To** lists every folder, including ones that already hold an item of the same name. Picking one offers **Rename…** with a free name, and when a folder meets a folder of the same name, **Merge** moves everything across without overwriting anything.
+- **Rename…** keeps the extension outside the field, so you only edit the name. **Delete Note…** in the command menu deletes the note in front.
 - Fenced code blocks have a **Copy** button at their top right that copies the code between the fences.
 - **Keyboard Shortcuts** (Help menu, `⇧⌘/`) lists every shortcut by menu, with a search box. **Press a Key** shows which command a shortcut runs without running it; Esc, the Stop button, closing the window, 20 seconds without a key or any error lets go of the keyboard.
 
@@ -18,14 +25,17 @@
 - In any dialog, `⌘↵` (`Ctrl+Enter` off macOS) presses its default button, such as Rename or Done, from whichever field or menu has the keyboard. It never answers a question that deletes something. Keyboard Shortcuts lists it under Dialogs.
 - Keyboard focus is always drawn in the app's own accent ring, in light and dark, never the browser's blue outline. The Outline and Recent panels are one Tab stop each; the arrow keys, Home and End move within them.
 - With the system's reduced motion setting on, nothing animates: the caret stops blinking, and menus open at once with the keyboard in them.
-- `just install-desktop` asks before quitting a running Puffinote, then installs the new version and opens it again.
 - The desktop app can no longer be started as a plain Node runtime or with a debugger attached, and it runs only its own unaltered code (Electron fuses).
 - The menu bar puts the Window menu before Help.
 - Dropdowns, checkboxes and search fields match the rest of the app in light and dark: a dropdown's arrow has room on the right, checkboxes take the accent colour, and with a dark theme chosen in Settings, dropdown lists and scrollbars are dark too.
 - The library's note list separates cards with a straight line, inset from both edges, in place of one that curved up at the card's rounded corners.
+- **Next Task Status** changes every task in a multi-line selection, not only the one at the caret.
+- A numbered item typed (or made with `⌘/`) right above or below a numbered list joins that list, and the list renumbers in the same undo step.
+- If you build Puffinote yourself: `just install-cli` puts the `puffinote` command on your PATH, and `just install-desktop` asks before quitting a running Puffinote, then installs the new version and opens it again.
 
 ### Bugs fixed
 
+- Clicking a folder to open or close it keeps the keyboard in the file tree, so the arrow keys go on from it.
 - macOS dictation (and other input methods) writes into the note as you speak, like typing, instead of in a small box that scrolled out of sight.
 - Deleting the selected row in the file tree selects the row below it (or above, at the bottom), as Finder does, instead of nothing.
 - Inside a code block, Backspace and Delete take one character at a time. Backspace after a line's `> * ` or `- ` no longer took off the whole "marker", and joining lines no longer renumbered lines that look like a numbered list.
