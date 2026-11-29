@@ -160,7 +160,7 @@ export class EditorState {
    * for ⌘⌫ (where the caret's visual row or a list item's text starts, which only the layout knows; null
    * deletes as Backspace does), or the word before. A plain Backspace first takes a list item's marker in
    * Rich view, then an empty pair the editor auto-inserted, then joins lines (renumbering lists), and
-   * otherwise deletes one character.
+   * otherwise deletes one character. In a code block it always deletes one character.
    */
   deleteBackward(unit: 'char' | 'word' | 'line', run?: UndoRun, lineFrom: number | null = null): void {
     const doc = this.document;
@@ -172,6 +172,7 @@ export class EditorState {
       this.apply(deleteRangeEdit(doc, lineFrom, caret), undefined, run);
     else if (picture?.end === caret) this.apply(deleteRangeEdit(doc, picture.start, caret), undefined, run);
     else if (unit === 'word') this.apply(deleteRangeEdit(doc, wordLeft(doc, caret), caret), undefined, run);
+    else if (this.inCode(caret)) this.buffer.backspace();
     else if (this.mode.peek() !== 'raw' && this.apply(backspaceItemEdit(doc, sel), undefined, run)) return;
     else if (this.backspacePair(run)) return;
     else if (!this.apply(joinLinesDeleteEdit(doc, this.buffer.previousCaret(caret), caret), undefined, run)) {
@@ -193,6 +194,7 @@ export class EditorState {
     else if (lineEnd > caret) this.apply(deleteRangeEdit(doc, caret, lineEnd), undefined, run);
     else if (picture?.start === caret) this.apply(deleteRangeEdit(doc, caret, picture.end), undefined, run);
     else if (unit === 'word') this.apply(deleteRangeEdit(doc, caret, wordRight(doc, caret)), undefined, run);
+    else if (this.inCode(caret)) this.buffer.deleteForward();
     else if (!this.apply(joinLinesDeleteEdit(doc, caret, this.buffer.nextCaret(caret)), undefined, run)) {
       this.buffer.deleteForward();
     }
@@ -308,6 +310,14 @@ export class EditorState {
 
   redo(): void {
     this.buffer.redo();
+  }
+
+  /**
+   * Inside a code block, Backspace and Delete take one character, line breaks included: what looks like a list
+   * marker or a quote there is code, so no item marker comes off whole and no list renumbers (PRD §10.1).
+   */
+  private inCode(offset: number): boolean {
+    return this.contextAt(offset) === 'code';
   }
 
   /** What the caret is in, for Enter and Tab. */

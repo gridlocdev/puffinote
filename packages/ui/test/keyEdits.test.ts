@@ -59,6 +59,28 @@ describe('EditorState key edits', () => {
     expect(shown(raw)).toBe('-|item');
   });
 
+  it('Backspace and Delete take one character in a code block, never a list marker, and renumber nothing', () => {
+    const item = at('```\n> * |item\n```');
+    item.deleteBackward('char');
+    expect(shown(item)).toBe('```\n> *|item\n```');
+    const dash = at('```\n- |item\n```');
+    dash.deleteBackward('char');
+    expect(shown(dash)).toBe('```\n-|item\n```');
+    const indented = at('Text\n\n    - |item');
+    indented.deleteBackward('char');
+    expect(shown(indented)).toBe('Text\n\n    -|item');
+    const join = at('```\n1. one\n|\n3. three\n```');
+    join.deleteBackward('char');
+    expect(shown(join)).toBe('```\n1. one|\n3. three\n```');
+    const forward = at('```\n1. one|\n\n3. three\n```');
+    forward.deleteForward('char');
+    expect(shown(forward)).toBe('```\n1. one|\n3. three\n```');
+    // Outside code, the same Backspace still takes the marker.
+    const text = at('> * |item');
+    text.deleteBackward('char');
+    expect(shown(text)).toBe('> |item');
+  });
+
   it('Backspace removes an auto-inserted pair, joins lines and deletes the selection', () => {
     const typed = new EditorState('');
     typed.applyTyping({ start: 0, length: 0, text: '()', anchor: 1, caret: 1 });

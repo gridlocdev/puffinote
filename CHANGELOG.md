@@ -20,6 +20,7 @@
 
 ### Bugs fixed
 
+- Inside a code block, Backspace and Delete take one character at a time. Backspace after a line's `> * ` or `- ` no longer took off the whole "marker", and joining lines no longer renumbered lines that look like a numbered list.
 - A selection now shows over code blocks, inline code and highlights; it was hidden behind their backgrounds.
 - Show Trash… opens the Trash even when it is empty, saying so, instead of a status-bar line that was easy to miss.
 - The rail's notebook button shows one letter for a one-word name ("N" for Notebook), not two that can read as a word ("No").
