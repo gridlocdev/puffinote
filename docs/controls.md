@@ -27,7 +27,7 @@
 
 In the file tree and the Outline and Recent panels, `↑` / `↓` move the current item, `Home` and `End` go to the first and last, and `Enter` opens it. Each is one stop for `Tab`.
 
-In any dialog, `⌘↵` (`Ctrl+Enter` off macOS) presses its default button (Rename, Done, Move to Trash) from whichever control has the keyboard, as a click would; it does nothing while that button is dimmed.
+In any dialog, `⌘↵` (`Ctrl+Enter` off macOS) presses its default button (Rename, Done, Move to Trash) from whichever control has the keyboard, as a click would; it does nothing while that button is dimmed, and in a question whose default would delete or cancel (Empty Trash, Move to Trash).
 
 In the picture preview, pinch or `⌘`-scroll zooms, scrolling or dragging pans, `0` fits the picture to the window, `1` shows it at actual size, and `Esc` closes it. `⌘K` lists every other command with its shortcut.
 

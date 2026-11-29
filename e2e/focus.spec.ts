@@ -116,6 +116,17 @@ test.describe('Two layouts', () => {
       page.getByRole('tree', { name: 'Files' }).getByRole('treeitem', { name: 'Hello.md' }),
     ).toBeVisible();
 
+    // A destructive question keeps its answer to a click: ⌘↵ neither deletes nor cancels.
+    await runCommand(page, 'Delete Note…');
+    const ask = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Move to Trash' }) });
+    await expect(ask).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(ask).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(
+      page.getByRole('tree', { name: 'Files' }).getByRole('treeitem', { name: 'Hello.md' }),
+    ).toBeVisible();
+
     const settings = await openSettings(page);
     await settings.getByRole('combobox', { name: 'Layout' }).focus();
     await page.keyboard.press('ControlOrMeta+Enter');

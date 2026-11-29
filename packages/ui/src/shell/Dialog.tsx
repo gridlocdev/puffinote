@@ -8,7 +8,7 @@ export const SUBMIT_SHORTCUT = parseShortcut('Mod+Enter');
 /**
  * A modal dialog: Escape and the backdrop close it; focus moves in, Tab and Shift+Tab cycle through its controls
  * without leaving it, and focus goes back where it was on close. ⌘↵ presses the default (submit) button from any
- * control, as a click would: nothing happens while that button is disabled.
+ * control, as a click would: nothing happens while that button is disabled, destructive, or Cancel.
  */
 export function Dialog(props: {
   readonly title?: string;
@@ -67,7 +67,9 @@ export function Dialog(props: {
               e.preventDefault();
               e.stopPropagation();
               const button = ref.current?.querySelector<HTMLButtonElement>('button[type=submit]');
-              if (button && !button.disabled) ref.current?.requestSubmit(button);
+              // Never a destructive default (Move to Trash, Empty Trash) nor a Cancel one: there the key does nothing.
+              const safe = button && !button.classList.contains('pn-danger') && !('cancel' in button.dataset);
+              if (safe && !button.disabled) ref.current?.requestSubmit(button);
             } else if (e.key === 'Escape') {
               e.preventDefault();
               e.stopPropagation();
@@ -206,6 +208,7 @@ export function ConfirmDialog(props: ConfirmOptions & { readonly onDone: (value:
           type={b === last ? 'submit' : 'button'}
           class={b.kind ? `pn-${b.kind}` : undefined}
           data-autofocus={b === last ? '' : undefined}
+          data-cancel={b.value === 'cancel' ? '' : undefined}
           onClick={b === last ? undefined : () => props.onDone(b.value)}
         >
           {b.label}
