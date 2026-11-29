@@ -1,7 +1,14 @@
 import { TextDocument } from '@puffinote/text';
 import { describe, expect, it } from 'vitest';
 import { EditorState } from '../src/editor/editorState.ts';
-import { emptyMirror, mirrorFor, readInput, type InputMirror } from '../src/editor/hiddenInput.ts';
+import {
+  composedText,
+  emptyMirror,
+  mirrorFor,
+  readInput,
+  type InputMirror,
+} from '../src/editor/hiddenInput.ts';
+import { isVideoPath } from '../src/platform/paths.ts';
 
 /**
  * The hidden textarea as the browser and the OS see it, wired as the editor wires it: after each change the
@@ -185,5 +192,41 @@ describe('the hidden input', () => {
     // The note no longer has the mirrored letter before the caret (changed under the input): type, don't replace.
     expect(readInput(mirror, 'é', TextDocument.fromString('cafx'), sel)).toEqual({ kind: 'type', text: 'é' });
     expect(readInput(mirror, 'é', doc, { anchor: 0, caret: 4 })).toEqual({ kind: 'type', text: 'é' });
+  });
+});
+
+describe('compositions write into the note as they go', () => {
+  it('reads the composed text after a mirrored letter, or over a mirrored selection', () => {
+    expect(composedText({ kind: 'context', text: 'a' }, 'a hello')).toBe(' hello');
+    expect(composedText({ kind: 'selection', text: 'old' }, 'new words')).toBe('new words');
+    expect(composedText(emptyMirror, 'dictated')).toBe('dictated');
+  });
+
+  it('replaces what dictation wrote each time it changes, and undoes as one step', () => {
+    const state = new EditorState('Note: ');
+    state.select(6);
+    // As the editor applies each update of a composition (MarkdownEditor's showComposition).
+    let written = '';
+    const show = (text: string, first: boolean) => {
+      const caret = 6 + text.length;
+      state.apply({ start: 6, length: written.length, text, anchor: caret, caret }, undefined, {
+        group: 'compose',
+        join: !first,
+      });
+      written = text;
+    };
+    show('hello', true);
+    show('hello were', false);
+    show('hello world', false);
+    expect(state.text).toBe('Note: hello world');
+    expect(state.selection.value.caret).toBe(17);
+    state.undo();
+    expect(state.text).toBe('Note: ');
+  });
+
+  it('knows a video by its extension', () => {
+    expect(isVideoPath('clips/a.MP4')).toBe(true);
+    expect(isVideoPath('a.webm?t=3')).toBe(true);
+    expect(isVideoPath('a.gif')).toBe(false);
   });
 });

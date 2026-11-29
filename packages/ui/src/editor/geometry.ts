@@ -117,7 +117,9 @@ export function caretBox(lineEl: Element, col: number): CaretBox {
     const rowTop = r.top - (parseFloat(deco.marginTop) || 0);
     // After a picture, at its bottom right, where text typed there sits.
     const img =
-      p.side === 'right' && p.el.getAttribute('data-deco') === 'image' ? p.el.querySelector('img') : null;
+      p.side === 'right' && p.el.getAttribute('data-deco') === 'image'
+        ? p.el.querySelector('img, video')
+        : null;
     if (img) {
       const box = img.getBoundingClientRect();
       return { left: box.right, top: box.bottom - h, height: h };
@@ -234,7 +236,7 @@ export function selectedPictureRects(lineEl: Element, fromCol: number, toCol: nu
     if (run.getAttribute('data-deco') !== 'image') continue;
     const from = fromOf(run);
     const to = toOf(run);
-    const img = run.querySelector('img');
+    const img = run.querySelector('img, video');
     if (img && from < to && fromCol <= from && toCol >= to) out.push(img.getBoundingClientRect());
   }
   return out;

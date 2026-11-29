@@ -127,6 +127,17 @@ test.describe('Pictures in your notes', () => {
     expect(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(16);
   });
 
+  test('a video in a note draws as a player with its own controls', async ({ seed, page }) => {
+    seed('basic');
+    writeData('Clip.md', 'Before\n\n![[clip.mp4]]\n\nAfter\n');
+    writeData('clip.mp4', '');
+    await openApp(page);
+    await openNote(page, 'clip');
+    const video = page.getByRole('main').locator('video[src*="clip.mp4"]');
+    await expect(video).toBeAttached();
+    expect(await video.evaluate((v: HTMLVideoElement) => v.controls && v.paused)).toBe(true);
+  });
+
   test('a picture inside the selection is tinted with the selection colour', async ({ seed, page }) => {
     seed('basic');
     await openApp(page);

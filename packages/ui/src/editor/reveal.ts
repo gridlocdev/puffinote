@@ -1,6 +1,6 @@
 import { embedTarget, embedWidth, type Token } from '@puffinote/markdown';
 import { isCollapsed, selectionIntersects, type Selection, type TextDocument } from '@puffinote/text';
-import { isImagePath } from '../platform/paths.ts';
+import { isImagePath, isVideoPath } from '../platform/paths.ts';
 
 /**
  * How the editor draws Markdown:
@@ -130,7 +130,10 @@ export { embedTarget, embedWidth };
 /** Whether `t` is the token a picture is drawn from: an image's link, or a wiki embed of a picture file. */
 export function isPictureToken(t: Token): boolean {
   if (t.node === 0) return false;
-  return t.type === 'imageUrl' || (t.type === 'embed' && isImagePath(embedTarget(t.meta)));
+  if (t.type === 'imageUrl') return true;
+  if (t.type !== 'embed') return false;
+  const target = embedTarget(t.meta);
+  return isImagePath(target) || isVideoPath(target);
 }
 
 /**

@@ -40,7 +40,7 @@ import {
   wordRangeAt,
 } from './motion.ts';
 import { matchesBetween, type TextRange } from './find.ts';
-import { emptyMirror, mirrorFor, readInput, type InputMirror } from './hiddenInput.ts';
+import { composedText, emptyMirror, mirrorFor, readInput, type InputMirror } from './hiddenInput.ts';
 import { keyAction, leavesEditor, primaryHeld, undoRunFor } from './keys.ts';
 import { carryLineCache, lineTextOf, type LineCache } from './lineCache.ts';
 import { keepReveal, lineReveal, pictureCovering, type LineReveal, type PictureAt } from './reveal.ts';
@@ -155,6 +155,12 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const pictureTintRef = useRef<HTMLDivElement>(null);
   const goalX = useRef<number | null>(null);
   const composing = useRef(false);
+  /** Where the open composition's text is in the note, and that text, while it is being written there. */
+  const composed = useRef<{
+    readonly start: number;
+    readonly text: string;
+    readonly started: boolean;
+  } | null>(null);
   /** What the hidden input holds besides new text: the selection, or the letter before the caret. */
   const mirrorRef = useRef<InputMirror>(emptyMirror);
   const revealCaret = useRef(false);
@@ -831,26 +837,60 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   }
 
   function onInput(e: Event): void {
-    if (composing.current) return;
-    takeInput(e.currentTarget as HTMLTextAreaElement, (text) => insertText(withLineEnding(doc, text)));
+    const ta = e.currentTarget as HTMLTextAreaElement;
+    if (composing.current) {
+      showComposition(ta);
+      return;
+    }
+    takeInput(ta, (text) => insertText(withLineEnding(doc, text)));
   }
 
+  /**
+   * A composition (macOS dictation, an input method, a dead key) writes into the note as it goes, as typing
+   * does (PRD §10.1): each change replaces what it wrote before, and the whole composition is one undo step.
+   */
   function onCompositionStart(e: CompositionEvent): void {
     composing.current = true;
-    const ta = e.currentTarget as HTMLTextAreaElement;
-    ta.classList.add('pn-composing');
-    // The input shows the text being composed at the caret. A mirrored letter sits before it in the input;
-    // pull the text left by its width, so the letter is clipped and the composition starts at the caret.
-    const before = mirrorRef.current.kind === 'context' ? mirrorRef.current.text : '';
-    if (before) ta.style.textIndent = `-${textWidth(ta, before)}px`;
+    const start = selectionStart(sel);
+    // The composition takes the selection's place.
+    if (!isCollapsed(sel)) state.deleteSelection();
+    composed.current = { start, text: '', started: false };
+    showComposition(e.currentTarget as HTMLTextAreaElement);
+  }
+
+  function showComposition(ta: HTMLTextAreaElement): void {
+    const c = composed.current;
+    if (!c) return;
+    const text = withLineEnding(state.document, composedText(mirrorRef.current, ta.value));
+    // The input's own caret, where the OS puts its candidate window, sits on the note's caret.
+    const width = textWidth(ta, ta.value);
+    ta.style.textIndent = width ? `-${width}px` : '';
+    if (text === c.text) return;
+    // Something else changed the note under it (a reload): what's composed from here goes in at the caret.
+    const at = state.document;
+    const start =
+      c.start + c.text.length <= at.length && at.getText(c.start, c.text.length) === c.text
+        ? c.start
+        : state.selection.peek().caret;
+    const length = start === c.start ? c.text.length : 0;
+    const caret = start + text.length;
+    goalX.current = null;
+    revealCaret.current = true;
+    state.apply({ start, length, text, anchor: caret, caret }, undefined, {
+      group: 'compose',
+      join: c.started && start === c.start,
+    });
+    composed.current = { start, text, started: true };
   }
 
   function onCompositionEnd(e: CompositionEvent): void {
-    composing.current = false;
     const ta = e.currentTarget as HTMLTextAreaElement;
-    ta.classList.remove('pn-composing');
+    showComposition(ta);
+    composing.current = false;
+    composed.current = null;
     ta.style.textIndent = '';
-    takeInput(ta, (text) => state.insert(text));
+    ta.value = '';
+    mirrorRef.current = emptyMirror;
   }
 
   function onCopy(e: ClipboardEvent, cut: boolean): void {
@@ -974,6 +1014,8 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       return;
     }
     const target = e.target as HTMLElement;
+    // A video's own controls (play, the scrubber, volume) take the click.
+    if (target.closest('.pn-video')) return;
     e.preventDefault();
     inputRef.current?.focus({ preventScroll: true });
 

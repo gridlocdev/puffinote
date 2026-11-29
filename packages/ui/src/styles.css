@@ -444,11 +444,17 @@
   margin-top: calc(var(--pn-body-line) / 2);
   background: var(--pn-rule);
 }
-.pn-image img {
+.pn-image img,
+.pn-image video {
   max-width: 100%;
   max-height: calc(480px * var(--pn-z));
   border-radius: 4px;
   vertical-align: bottom;
+}
+.pn-video video {
+  width: calc(640px * var(--pn-z));
+  background: #000;
+  cursor: default;
 }
 
 /* ----- Block widgets ----- */
@@ -552,13 +558,4 @@
   white-space: pre;
   caret-color: transparent;
   pointer-events: none;
-}
-.pn-input.pn-composing {
-  opacity: 1;
-  width: auto;
-  min-width: 2em;
-  color: var(--pn-fg);
-  background: var(--pn-bg);
-  text-decoration: underline;
-  z-index: 1;
 }

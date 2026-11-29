@@ -69,7 +69,7 @@ if (headless) app.dock?.hide();
 // https. Notebook pictures load from pnfile://local/<path>, served only inside granted folders.
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
-  { scheme: FILE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: FILE_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
 /** Per-window state the main process must know: allow-close flag, folder watcher, renderer health. */
@@ -826,7 +826,8 @@ app
     protocol.handle(FILE_SCHEME, async (req) => {
       const file = fileFromUrl(req.url);
       if (!(await mayLoad(file))) return new Response('Forbidden', { status: 403 });
-      return net.fetch(pathToFileURL(file).toString());
+      // The Range header too, so a video in a note can seek.
+      return net.fetch(pathToFileURL(file).toString(), { headers: req.headers });
     });
     registerIpc();
     await grants.load();

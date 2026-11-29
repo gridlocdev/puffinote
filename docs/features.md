@@ -14,7 +14,7 @@ A task is `[ ]` open, `[/]` in progress or `[x]` done. A click on the box comple
 
 ## Pictures in your notes
 
-Paste or drop a picture and Puffinote saves it in the notebook and links it. Click a picture to see it full size with zoom and pan, or right-click it to rename, copy or delete it. Puffinote offers to delete pictures that no note uses any more. Pictures embedded as `![[name.png]]`, as other Markdown apps paste them, are drawn too, wherever the file is in the notebook. Copy a selection with pictures in it and the pictures go on the clipboard as pictures, with the formatted text around them, so they paste into Word, OneNote or Mail. Select just a picture and Copy puts the picture itself on the clipboard, for apps that take an image. In a note a picture acts as one character: Backspace or Delete next to it removes it whole, and Shift+arrows or a drag select it whole, tinted like the text around it.
+Paste or drop a picture and Puffinote saves it in the notebook and links it. Click a picture to see it full size with zoom and pan, or right-click it to rename, copy or delete it. Puffinote offers to delete pictures that no note uses any more. Pictures embedded as `![[name.png]]`, as other Markdown apps paste them, are drawn too, wherever the file is in the notebook. Copy a selection with pictures in it and the pictures go on the clipboard as pictures, with the formatted text around them, so they paste into Word, OneNote or Mail. Select just a picture and Copy puts the picture itself on the clipboard, for apps that take an image. Videos (`.mp4`, `.webm`, `.mov`) linked or embedded the same way play in the note with their own controls, and GIFs animate. In a note a picture acts as one character: Backspace or Delete next to it removes it whole, and Shift+arrows or a drag select it whole, tinted like the text around it.
 
 ## Two layouts
 
@@ -25,7 +25,7 @@ The **Layout** setting picks one of two layouts:
 
 ## Finding things
 
-`⌘O` opens any file by name. The sidebar searches every note, filters the tree by name, and outlines the open note. `⌘K` opens the command menu, which lists every command with its shortcut, and everything works from the keyboard. Keyboard Shortcuts (`⇧⌘/`, or the Help menu) lists them all, and Press a Key shows which command any shortcut runs. See [Controls](controls.md) for every shortcut.
+`⌘O` opens any file by name. The sidebar searches every note, filters the tree by name, and outlines the open note. Right-click a tab or a search result and choose **Show in Sidebar** to find it in the file tree. `⌘K` opens the command menu, which lists every command with its shortcut, and everything works from the keyboard. Keyboard Shortcuts (`⇧⌘/`, or the Help menu) lists them all, and Press a Key shows which command any shortcut runs. See [Controls](controls.md) for every shortcut.
 
 ## Keeping up with the folder
 

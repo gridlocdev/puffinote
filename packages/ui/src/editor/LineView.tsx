@@ -3,6 +3,7 @@ import { TextDocument } from '@puffinote/text';
 import { memo } from 'preact/compat';
 import { useRef, useState } from 'preact/hooks';
 import { after, type Cancel } from '../schedule.ts';
+import { isVideoPath } from '../platform/paths.ts';
 import copyIcon from '../icons/copy.svg?raw';
 import { lineViewPropsEqual, type LineViewProps } from './lineProps.ts';
 import { bulletShape, checkboxLabel, renderLine, type Segment } from './lineRender.ts';
@@ -91,6 +92,11 @@ function hangingPrefix(text: string, segments: readonly Segment[], mode: ViewMod
   return clean ? n : 0;
 }
 
+/** The file a picture's link names: `name` in `[[name]]`, or the link itself. */
+function embedName(url: string): string {
+  return url.startsWith('[[') && url.endsWith(']]') ? url.slice(2, -2) : url;
+}
+
 function SegmentView({
   s,
   text,
@@ -120,6 +126,20 @@ function SegmentView({
           <span {...common} class="pn-deco pn-indent" style={{ width: `${(d.columns ?? 0) * 0.4}em` }} />
         );
       case 'image':
+        // A video (`![](clip.mp4)`, `![[clip.mp4]]`) plays in place with the browser's own controls (PRD §10.6).
+        if (isVideoPath(embedName(d.url ?? '')))
+          return (
+            <span {...common} class="pn-deco pn-image pn-video">
+              <video
+                src={resolveImage(d.url ?? '')}
+                controls
+                preload="metadata"
+                playsInline
+                draggable={false}
+                style={d.width ? { width: `${d.width}px` } : undefined}
+              />
+            </span>
+          );
         return (
           <span {...common} class="pn-deco pn-image">
             <img

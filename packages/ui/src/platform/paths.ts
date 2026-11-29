@@ -99,6 +99,13 @@ export function isImagePath(path: string): boolean {
   return imageExts.has(extOf(path));
 }
 
+const videoExts = new Set(['.mp4', '.m4v', '.webm', '.mov', '.ogv']);
+
+/** A video a note can show and play in place, as it shows a picture (PRD §10.6). */
+export function isVideoPath(path: string): boolean {
+  return videoExts.has(extOf(path.replace(/[?#].*$/, '')));
+}
+
 export function mimeOf(path: string): string {
   const ext = extOf(path);
   const known: Record<string, string> = {
@@ -114,6 +121,11 @@ export function mimeOf(path: string): string {
     '.avif': 'image/avif',
     '.bmp': 'image/bmp',
     '.ico': 'image/x-icon',
+    '.mp4': 'video/mp4',
+    '.m4v': 'video/mp4',
+    '.webm': 'video/webm',
+    '.mov': 'video/quicktime',
+    '.ogv': 'video/ogg',
     '.pdf': 'application/pdf',
     '.json': 'application/json',
   };

@@ -87,14 +87,55 @@ const MIME: Record<string, string> = {
   '.webp': 'image/webp',
   '.avif': 'image/avif',
   '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
+  '.m4v': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.ogv': 'video/ogg',
   '.json': 'application/json',
   '.webmanifest': 'application/manifest+json',
   '.map': 'application/json',
   '.woff2': 'font/woff2',
 };
 
-/** Picture types a note's `![](…)` may load straight from /api/file. Anything else is served as bytes. */
-const IMAGE = new Set(['.svg', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.ico']);
+/** Picture and video types a note's `![](…)` may load straight from /api/file. Anything else is served as bytes. */
+const IMAGE = new Set([
+  '.svg',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.webp',
+  '.avif',
+  '.ico',
+  '.mp4',
+  '.m4v',
+  '.webm',
+  '.mov',
+  '.ogv',
+]);
+
+/**
+ * The one byte range a `Range: bytes=…` header asks for in a file of `size` bytes (a video seeking), or null to
+ * send the whole file: no header, several ranges, or one that isn't understood. `'unsatisfiable'` when it starts
+ * past the end.
+ */
+export function byteRange(
+  header: string | null | undefined,
+  size: number,
+): { start: number; end: number } | 'unsatisfiable' | null {
+  const m = header ? /^bytes=(\d*)-(\d*)$/.exec(header.trim()) : null;
+  if (!m || (m[1] === '' && m[2] === '')) return null;
+  if (m[1] === '') {
+    const suffix = Number(m[2]);
+    if (suffix === 0) return 'unsatisfiable';
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(m[1]);
+  if (start >= size) return 'unsatisfiable';
+  const end = m[2] === '' ? size - 1 : Math.min(size - 1, Number(m[2]));
+  return end < start ? null : { start, end };
+}
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -165,17 +206,33 @@ async function api(
         return void res.end();
       }
       const ext = path.extname(rel ?? '').toLowerCase();
-      res.writeHead(200, {
+      const headers = {
         'Content-Type': IMAGE.has(ext)
           ? (MIME[ext] ?? 'application/octet-stream')
           : 'application/octet-stream',
-        'Content-Length': size,
+        'Accept-Ranges': 'bytes',
         'Cache-Control': 'no-cache',
         'Last-Modified': new Date(modified).toUTCString(),
         'Content-Security-Policy': FILE_CSP,
         ETag: etag,
         ...SECURITY_HEADERS,
-      });
+      };
+      // A video asks for the part it is playing, so it can seek.
+      const range = byteRange(header(req, 'range'), size);
+      if (range === 'unsatisfiable') {
+        res.writeHead(416, { ...headers, 'Content-Range': `bytes */${size}`, 'Content-Length': 0 });
+        return void res.end();
+      }
+      if (range) {
+        res.writeHead(206, {
+          ...headers,
+          'Content-Range': `bytes ${range.start}-${range.end}/${size}`,
+          'Content-Length': range.end - range.start + 1,
+        });
+        await pipeline(createReadStream(file, { start: range.start, end: range.end }), res);
+        return;
+      }
+      res.writeHead(200, { ...headers, 'Content-Length': size });
       // If the file changes between the hash and the stream, the ETag no longer matches the file, so the
       // client's next save is refused (412) rather than overwriting a change. The length is capped at `size`
       // to match Content-Length.

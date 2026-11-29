@@ -18,7 +18,14 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { FileLocks } from '@puffinote/node-files';
 import { etagOf, FileApi, parseRoots } from '../src/fileApi.ts';
-import { createServer, hostAllowed, isLoopback, parseHosts, refuseWithoutToken } from '../src/server.ts';
+import {
+  byteRange,
+  createServer,
+  hostAllowed,
+  isLoopback,
+  parseHosts,
+  refuseWithoutToken,
+} from '../src/server.ts';
 
 let dir: string;
 let outside: string;
@@ -159,6 +166,20 @@ describe('the file API', () => {
     const md = await fetch(`${base}/file?${q({ path: 'Notes/a.md' })}`, { headers: auth });
     expect(md.headers.get('content-type')).toBe('application/octet-stream');
     expect(md.headers.get('etag')).toBe(etagOf(Buffer.from('# A\n')));
+  });
+
+  it('serves the byte range a video asks for', async () => {
+    const url = `${base}/file?${q({ path: 'Notes/a.md' })}`;
+    const part = await fetch(url, { headers: { ...auth, Range: 'bytes=2-3' } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe('bytes 2-3/4');
+    expect(await part.text()).toBe('A\n');
+    const past = await fetch(url, { headers: { ...auth, Range: 'bytes=9-' } });
+    expect(past.status).toBe(416);
+    expect(byteRange('bytes=-2', 10)).toEqual({ start: 8, end: 9 });
+    expect(byteRange('bytes=4-', 10)).toEqual({ start: 4, end: 9 });
+    expect(byteRange('bytes=0-1,4-5', 10)).toBeNull();
+    expect(byteRange(null, 10)).toBeNull();
   });
 
   it('saves only over the version the client read', async () => {

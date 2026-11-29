@@ -41,6 +41,16 @@ export function mirrorFor(doc: TextDocument, sel: Selection, maxSelection: numbe
   return letter.test(g) ? { kind: 'context', text: g } : emptyMirror;
 }
 
+/**
+ * The text a composition (dictation, an input method, a dead key) has written so far: the input's value after
+ * the mirrored letter, which stays in front of it. A mirrored selection is replaced by the composition, so
+ * then it is the whole value.
+ */
+export function composedText(mirror: InputMirror, value: string): string {
+  if (mirror.kind === 'context' && value.startsWith(mirror.text)) return value.slice(mirror.text.length);
+  return value;
+}
+
 /** What to do with the input's text: type it at the selection, or replace text just before the caret. */
 export type InputEdit =
   | { readonly kind: 'type'; readonly text: string }

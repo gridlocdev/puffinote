@@ -4,6 +4,10 @@
 
 ### What's new
 
+- Select several rows in the file tree with Shift+click (or `⇧↑` / `⇧↓`) and `⌘`-click, then delete or drag them all at once.
+- Videos (`.mp4`, `.webm`, `.mov`) linked or embedded in a note play in place with their own controls, in the desktop app and on a NAS.
+- **Show in Sidebar** in the right-click menu of a tab or a search result shows that note in the file tree.
+- `just install-cli` puts the `puffinote` command on your PATH, so `puffinote Note.md` opens the note in a window that edits just that file.
 - Fenced code blocks have a **Copy** button at their top right that copies the code between the fences.
 - **Keyboard Shortcuts** (Help menu, `⇧⌘/`) lists every shortcut by menu, with a search box. **Press a Key** shows which command a shortcut runs without running it; Esc, the Stop button, closing the window, 20 seconds without a key or any error lets go of the keyboard.
 
@@ -20,6 +24,8 @@
 
 ### Bugs fixed
 
+- macOS dictation (and other input methods) writes into the note as you speak, like typing, instead of in a small box that scrolled out of sight.
+- Deleting the selected row in the file tree selects the row below it (or above, at the bottom), as Finder does, instead of nothing.
 - Inside a code block, Backspace and Delete take one character at a time. Backspace after a line's `> * ` or `- ` no longer took off the whole "marker", and joining lines no longer renumbered lines that look like a numbered list.
 - A selection now shows over code blocks, inline code and highlights; it was hidden behind their backgrounds.
 - Show Trash… opens the Trash even when it is empty, saying so, instead of a status-bar line that was easy to miss.
