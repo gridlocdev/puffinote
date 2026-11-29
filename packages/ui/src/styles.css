@@ -33,6 +33,9 @@
   --pn-selection: color-mix(in srgb, var(--pn-accent) 22%, transparent);
   --pn-selection-blur: rgba(110, 119, 129, 0.18);
   --pn-selection-picture: color-mix(in srgb, var(--pn-accent) 60%, transparent);
+  /* The selection is drawn over the text and blended in, so it shows on code and highlight backgrounds too while
+     the letters stay readable: darkening in light mode, lightening in dark. */
+  --pn-selection-blend: multiply;
   --pn-caret: #1f2328;
   --pn-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --pn-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -75,6 +78,7 @@
     --pn-selection: color-mix(in srgb, var(--pn-accent) 35%, transparent);
     --pn-selection-blur: rgba(160, 160, 160, 0.2);
     --pn-selection-picture: color-mix(in srgb, var(--pn-accent) 65%, transparent);
+    --pn-selection-blend: screen;
     --pn-caret: #e6e6e6;
   }
 }
@@ -93,6 +97,7 @@
   --pn-selection: color-mix(in srgb, var(--pn-accent) 35%, transparent);
   --pn-selection-blur: rgba(160, 160, 160, 0.2);
   --pn-selection-picture: color-mix(in srgb, var(--pn-accent) 65%, transparent);
+  --pn-selection-blend: screen;
   --pn-caret: #e6e6e6;
 }
 
@@ -215,6 +220,45 @@
   font-size: calc(14px * var(--pn-z));
   background: var(--pn-code-bg);
   padding: 0 calc(12px * var(--pn-z));
+}
+/* A fenced block's first code line holds its Copy button at the top right, and keeps its text clear of it. */
+.pn-code-first {
+  position: relative;
+  padding-right: calc(84px * var(--pn-z));
+}
+.pn-code-copy {
+  position: absolute;
+  top: calc(3px * var(--pn-z));
+  right: calc(6px * var(--pn-z));
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4px * var(--pn-z));
+  box-sizing: border-box;
+  /* Inside the line's own height: a row clips what overflows it. */
+  height: calc(20px * var(--pn-z));
+  min-height: 0;
+  margin: 0;
+  padding: 0 calc(7px * var(--pn-z));
+  border: 1px solid var(--pn-rule);
+  border-radius: 5px;
+  background: var(--pn-bg);
+  color: var(--pn-muted);
+  font: calc(12px * var(--pn-z)) / 1 var(--pn-font);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pn-code-copy:hover {
+  color: var(--pn-fg);
+  border-color: var(--pn-muted);
+}
+.pn-code-copy-icon {
+  display: inline-flex;
+}
+.pn-code-copy-icon svg {
+  width: calc(13px * var(--pn-z));
+  height: calc(13px * var(--pn-z));
 }
 .pn-tablerow {
   font-family: var(--pn-mono);
@@ -452,11 +496,13 @@
   }
 }
 
+/* Above the text, not behind it: a code block's or highlight's background would hide a layer behind. */
 .pn-selection-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: -1;
+  z-index: 1;
+  mix-blend-mode: var(--pn-selection-blend);
 }
 .pn-content {
   z-index: 0;

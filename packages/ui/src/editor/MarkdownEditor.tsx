@@ -25,7 +25,7 @@ import {
   textRanges,
 } from './geometry.ts';
 import { lineAnnouncement, renderLine, snapOutOfConcealed } from './lineRender.ts';
-import { buildRows } from './rows.ts';
+import { buildRows, codeToCopy } from './rows.ts';
 import { settleMs, useSettled } from './settled.ts';
 import { BlockWidget, LineView } from './LineView.tsx';
 import {
@@ -229,6 +229,9 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
         block={row.block?.kind ?? null}
         listDepth={row.listDepth}
         resolveImage={resolveImage}
+        copyCode={
+          mode === 'raw' ? undefined : codeToCopy(row.block, i, (n) => lineTextOf(cache, n), lineTokens)
+        }
       />,
     );
   }

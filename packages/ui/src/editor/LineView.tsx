@@ -1,6 +1,9 @@
 import { parseLinePrefix, renderHtmlBody } from '@puffinote/markdown';
 import { TextDocument } from '@puffinote/text';
 import { memo } from 'preact/compat';
+import { useRef, useState } from 'preact/hooks';
+import { after, type Cancel } from '../schedule.ts';
+import copyIcon from '../icons/copy.svg?raw';
 import { lineViewPropsEqual, type LineViewProps } from './lineProps.ts';
 import { bulletShape, checkboxLabel, renderLine, type Segment } from './lineRender.ts';
 import type { ViewMode } from './reveal.ts';
@@ -10,9 +13,10 @@ export const LineView = memo(function LineView(p: LineViewProps) {
   const r = renderLine(p.text, p.tokens, p.reveal, p.mode, p.block, p.listDepth);
   const view = (s: Segment) => <SegmentView key={s.from} s={s} text={p.text} resolveImage={p.resolveImage} />;
   const hang = hangingPrefix(p.text, r.segments, p.mode);
+  const className = hang > 0 ? `${r.className} pn-hang` : r.className;
   return (
     <div
-      class={hang > 0 ? `${r.className} pn-hang` : r.className}
+      class={p.copyCode === undefined ? className : `${className} pn-code-first`}
       data-line={p.index}
       data-length={r.length}
       style={r.collapsed ? { display: 'none' } : undefined}
@@ -26,9 +30,51 @@ export const LineView = memo(function LineView(p: LineViewProps) {
       ) : (
         r.segments.map(view)
       )}
+      {p.copyCode !== undefined && <CopyCodeButton code={p.copyCode} />}
     </div>
   );
 }, lineViewPropsEqual);
+
+/**
+ * The Copy button at the top right of a fenced code block (PRD §10.2): copies the code between the fences. It
+ * keeps the keyboard in the note (a mouse press doesn't move the caret or take focus) and isn't a Tab stop, as
+ * the note is one.
+ */
+function CopyCodeButton({ code }: { readonly code: string }) {
+  const [said, setSaid] = useState<'Copied' | 'Couldn’t copy' | null>(null);
+  const clear = useRef<Cancel | null>(null);
+  const copy = () => {
+    const show = (what: typeof said) => {
+      setSaid(what);
+      clear.current?.();
+      clear.current = after(1500, () => setSaid(null));
+    };
+    navigator.clipboard.writeText(code).then(
+      () => show('Copied'),
+      () => show('Couldn’t copy'),
+    );
+  };
+  return (
+    <button
+      type="button"
+      class="pn-code-copy"
+      tabIndex={-1}
+      title="Copy the code in this block to the clipboard"
+      contentEditable={false}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+      onClick={(e) => {
+        e.stopPropagation();
+        copy();
+      }}
+    >
+      <span class="pn-code-copy-icon" aria-hidden="true" dangerouslySetInnerHTML={{ __html: copyIcon }} />
+      <span aria-live="polite">{said ?? 'Copy'}</span>
+    </button>
+  );
+}
 
 /**
  * How many leading segments are a list item's marker (indent, quote, bullet or number, checkbox), which get a

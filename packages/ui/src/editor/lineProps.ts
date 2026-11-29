@@ -14,6 +14,8 @@ export interface LineViewProps {
   /** How deeply a list item is nested (0 at the top level), which picks how its number is drawn. */
   readonly listDepth: number;
   readonly resolveImage: (url: string) => string;
+  /** On a fenced code block's first line: the block's code, which its Copy button copies. */
+  readonly copyCode?: string;
 }
 
 /**
@@ -22,7 +24,13 @@ export interface LineViewProps {
  * keystroke near the top of a long note skip every line below it.
  */
 export function lineViewPropsEqual(a: LineViewProps, b: LineViewProps): boolean {
-  if (a.text !== b.text || a.mode !== b.mode || a.block !== b.block || a.listDepth !== b.listDepth) {
+  if (
+    a.text !== b.text ||
+    a.mode !== b.mode ||
+    a.block !== b.block ||
+    a.listDepth !== b.listDepth ||
+    a.copyCode !== b.copyCode
+  ) {
     return false;
   }
   if (!revealEqual(a.reveal, b.reveal)) return false;

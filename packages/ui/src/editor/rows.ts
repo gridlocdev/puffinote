@@ -70,3 +70,22 @@ export function buildRows(
   }
   return rows;
 }
+
+/**
+ * The code a fenced block's Copy button copies, for the block's first code line: the lines between its fences
+ * (to the end of the note when it has no closing fence). Undefined on every other line and for an empty block.
+ */
+export function codeToCopy(
+  block: Block | null,
+  line: number,
+  text: (line: number) => string,
+  tokens: (line: number) => readonly Token[],
+): string | undefined {
+  if (block?.kind !== 'fencedCode' || line !== block.startLine + 1) return undefined;
+  const closed = block.endLine > block.startLine && tokens(block.endLine)[0]?.type === 'codeFence';
+  const last = closed ? block.endLine - 1 : block.endLine;
+  if (last < line) return undefined;
+  const lines: string[] = [];
+  for (let n = line; n <= last; n++) lines.push(text(n));
+  return lines.join('\n');
+}

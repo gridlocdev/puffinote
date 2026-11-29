@@ -4,6 +4,7 @@
 
 ### What's new
 
+- Fenced code blocks have a **Copy** button at their top right that copies the code between the fences.
 - **Keyboard Shortcuts** (Help menu, `⇧⌘/`) lists every shortcut by menu, with a search box. **Press a Key** shows which command a shortcut runs without running it; Esc, the Stop button, closing the window, 20 seconds without a key or any error lets go of the keyboard.
 
 ### Improvements
@@ -19,6 +20,7 @@
 
 ### Bugs fixed
 
+- A selection now shows over code blocks, inline code and highlights; it was hidden behind their backgrounds.
 - Show Trash… opens the Trash even when it is empty, saying so, instead of a status-bar line that was easy to miss.
 - The rail's notebook button shows one letter for a one-word name ("N" for Notebook), not two that can read as a word ("No").
 - The desktop welcome screen fills the window, centred, without grey strips on the right and bottom.

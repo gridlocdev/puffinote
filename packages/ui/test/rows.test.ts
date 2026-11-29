@@ -1,7 +1,7 @@
 import { blocksOf, MarkdownModel } from '@puffinote/markdown';
 import { caretAt, TextDocument, type Selection } from '@puffinote/text';
 import { describe, expect, it } from 'vitest';
-import { buildRows } from '../src/editor/rows.ts';
+import { buildRows, codeToCopy } from '../src/editor/rows.ts';
 import type { ViewMode } from '../src/editor/reveal.ts';
 
 function rows(md: string, sel: Selection, mode: ViewMode = 'live') {
@@ -63,5 +63,41 @@ describe('buildRows', () => {
       { start: 2, end: 11 },
       { start: 2, end: 11 },
     ]);
+  });
+});
+
+describe('codeToCopy', () => {
+  function copies(md: string): (string | undefined)[] {
+    const doc = TextDocument.fromString(md);
+    const model = MarkdownModel.build(doc);
+    const blocks = blocksOf(model);
+    return Array.from({ length: doc.lineCount }, (_, i) =>
+      codeToCopy(
+        blocks.find((b) => b.startLine <= i && i <= b.endLine) ?? null,
+        i,
+        (n) => doc.getLineText(n),
+        (n) => model.lineTokensRelative(n),
+      ),
+    );
+  }
+
+  it('gives the lines between the fences, on the first code line only', () => {
+    expect(copies('a\n```js\nconst x = 1;\n\nx++;\n```\nb')).toEqual([
+      undefined,
+      undefined,
+      'const x = 1;\n\nx++;',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
+  it('copies to the end of the note when the block has no closing fence', () => {
+    expect(copies('```\none\ntwo')).toEqual([undefined, 'one\ntwo', undefined]);
+  });
+
+  it('gives nothing for an empty block', () => {
+    expect(copies('```\n```\nafter')).toEqual([undefined, undefined, undefined]);
   });
 });

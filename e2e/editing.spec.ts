@@ -27,6 +27,29 @@ test.describe('Formatting as you type', () => {
     await expect(marked).toBeHidden();
   });
 
+  test("a code block's Copy button copies its code, and a selection shows over code backgrounds", async ({
+    page,
+  }) => {
+    writeData('Codes.md', 'Some `inline` text.\n\n```\nconst a = 1;\nlet b = a + 2;\n```\n\nLast line.\n');
+    await openApp(page);
+    await openNote(page, 'codes');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const copy = page.locator('.pn-code-copy');
+    await expect(copy).toHaveAttribute('title', 'Copy the code in this block to the clipboard');
+    await copy.click();
+    await expect(copy).toContainText('Copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('const a = 1;\nlet b = a + 2;');
+    // The highlight is drawn over the text and blended in; drawn behind it, a code block's background hid it.
+    const layer = await page.locator('.pn-selection-layer').evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { z: Number(cs.zIndex), blend: cs.mixBlendMode };
+    });
+    expect(layer.z).toBeGreaterThan(0);
+    expect(layer.blend).toBe('multiply');
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(page.locator('.pn-selection-layer')).toHaveCSS('mix-blend-mode', 'screen');
+  });
+
   test('Enter at the end of a task starts the next task', async ({ page }) => {
     await page.getByRole('main').getByText('Water the ferns').click();
     await page.keyboard.press('End');
