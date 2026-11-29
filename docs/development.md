@@ -112,6 +112,7 @@ just build-desktop        # the desktop app only, into apps/desktop/out
 just package-desktop      # a .dmg and .zip (macOS), AppImage (Linux) or installer (Windows)
 just package-desktop-dir  # an unpacked app only, faster for local testing
 just install-desktop      # macOS: package and install into /Applications
+just install-cli          # macOS: link the puffinote command into ~/.local/bin
 ```
 
 - The package is signed ad hoc so it runs on Apple silicon. Swap the identity in `apps/desktop/electron-builder.yml` for a Developer ID to distribute it.

@@ -131,6 +131,27 @@ install-desktop: package-desktop-dir
       echo "Reopened {{ app_name }}."
     fi
 
+# `puffinote Note.md` then opens the note in a window of its own. Whatever was there before goes to the Trash.
+# Put the `puffinote` CLI on PATH as ~/.local/bin/puffinote, a link to this checkout's source (needs Node 22.18+).
+[group('build')]
+[macos]
+install-cli:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    target="$HOME/.local/bin/puffinote"
+    source="{{ justfile_directory() }}/apps/cli/bin/puffinote.mjs"
+    mkdir -p "$HOME/.local/bin"
+    if [ -L "$target" ]; then
+      rm "$target"
+    elif [ -e "$target" ]; then
+      trashed="$HOME/.Trash/puffinote $(date '+%Y-%m-%d %H.%M.%S')"
+      mv "$target" "$trashed"
+      echo "Moved the old $target to the Trash."
+    fi
+    chmod +x "$source"
+    ln -s "$source" "$target"
+    echo "Linked $target -> $source"
+
 # Render the app icon (apps/desktop/assets/icon.svg) into apps/desktop/build. Needs Inkscape; commit the results.
 [group('build')]
 icons:
