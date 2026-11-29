@@ -40,7 +40,14 @@ import {
   wordRangeAt,
 } from './motion.ts';
 import { matchesBetween, type TextRange } from './find.ts';
-import { composedText, emptyMirror, mirrorFor, readInput, type InputMirror } from './hiddenInput.ts';
+import {
+  composedText,
+  compositionStart,
+  emptyMirror,
+  mirrorFor,
+  readInput,
+  type InputMirror,
+} from './hiddenInput.ts';
 import { keyAction, leavesEditor, primaryHeld, undoRunFor } from './keys.ts';
 import { carryLineCache, lineTextOf, type LineCache } from './lineCache.ts';
 import { keepReveal, lineReveal, pictureCovering, type LineReveal, type PictureAt } from './reveal.ts';
@@ -160,6 +167,8 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     readonly start: number;
     readonly text: string;
     readonly started: boolean;
+    /** A mirrored letter the note no longer has before the caret: left out of the input's value. */
+    readonly strip: string;
   } | null>(null);
   /** What the hidden input holds besides new text: the selection, or the letter before the caret. */
   const mirrorRef = useRef<InputMirror>(emptyMirror);
@@ -851,17 +860,18 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
    */
   function onCompositionStart(e: CompositionEvent): void {
     composing.current = true;
-    const start = selectionStart(sel);
     // The composition takes the selection's place.
     if (!isCollapsed(sel)) state.deleteSelection();
-    composed.current = { start, text: '', started: false };
-    showComposition(e.currentTarget as HTMLTextAreaElement);
+    const at = compositionStart(mirrorRef.current, state.document, state.selection.peek().caret);
+    composed.current = { ...at, started: false };
+    // Nothing yet: the input still holds what it mirrored until the first update.
+    (e.currentTarget as HTMLTextAreaElement).style.textIndent = '';
   }
 
   function showComposition(ta: HTMLTextAreaElement): void {
     const c = composed.current;
     if (!c) return;
-    const text = withLineEnding(state.document, composedText(mirrorRef.current, ta.value));
+    const text = withLineEnding(state.document, composedText(ta.value, c.strip));
     // The input's own caret, where the OS puts its candidate window, sits on the note's caret.
     const width = textWidth(ta, ta.value);
     ta.style.textIndent = width ? `-${width}px` : '';
@@ -880,7 +890,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       group: 'compose',
       join: c.started && start === c.start,
     });
-    composed.current = { start, text, started: true };
+    composed.current = { start, text, started: true, strip: c.strip };
   }
 
   function onCompositionEnd(e: CompositionEvent): void {

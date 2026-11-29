@@ -42,13 +42,25 @@ export function mirrorFor(doc: TextDocument, sel: Selection, maxSelection: numbe
 }
 
 /**
- * The text a composition (dictation, an input method, a dead key) has written so far: the input's value after
- * the mirrored letter, which stays in front of it. A mirrored selection is replaced by the composition, so
- * then it is the whole value.
+ * Where a composition (dictation, an input method, a dead key) starting at an empty selection at `caret` writes
+ * in the note. A mirrored letter still before the caret is part of it from the start (`text`), so an input
+ * method that rewrites that letter (a press-and-hold accent: `e` to `é`) rewrites it in the note too. When the
+ * note no longer has the letter there, it is left out of the input's value instead (`strip`).
  */
-export function composedText(mirror: InputMirror, value: string): string {
-  if (mirror.kind === 'context' && value.startsWith(mirror.text)) return value.slice(mirror.text.length);
-  return value;
+export function compositionStart(
+  mirror: InputMirror,
+  doc: TextDocument,
+  caret: number,
+): { readonly start: number; readonly text: string; readonly strip: string } {
+  const ctx = mirror.kind === 'context' ? mirror.text : '';
+  if (ctx && caret >= ctx.length && doc.getText(caret - ctx.length, ctx.length) === ctx)
+    return { start: caret - ctx.length, text: ctx, strip: '' };
+  return { start: caret, text: '', strip: ctx };
+}
+
+/** The text a composition has written so far: the input's value, less a mirrored letter it doesn't cover. */
+export function composedText(value: string, strip: string): string {
+  return strip && value.startsWith(strip) ? value.slice(strip.length) : value;
 }
 
 /** What to do with the input's text: type it at the selection, or replace text just before the caret. */

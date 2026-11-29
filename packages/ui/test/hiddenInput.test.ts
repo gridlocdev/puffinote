@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { EditorState } from '../src/editor/editorState.ts';
 import {
   composedText,
+  compositionStart,
   emptyMirror,
   mirrorFor,
   readInput,
@@ -196,10 +197,27 @@ describe('the hidden input', () => {
 });
 
 describe('compositions write into the note as they go', () => {
-  it('reads the composed text after a mirrored letter, or over a mirrored selection', () => {
-    expect(composedText({ kind: 'context', text: 'a' }, 'a hello')).toBe(' hello');
-    expect(composedText({ kind: 'selection', text: 'old' }, 'new words')).toBe('new words');
-    expect(composedText(emptyMirror, 'dictated')).toBe('dictated');
+  it('starts at the mirrored letter, so an input method that rewrites it rewrites it in the note', () => {
+    const doc = TextDocument.fromString('café e');
+    const at = compositionStart({ kind: 'context', text: 'e' }, doc, 6);
+    expect(at).toEqual({ start: 5, text: 'e', strip: '' });
+    // Hold e, choose é: the composition's value is the new letter, written over the old one.
+    expect(composedText('é', at.strip)).toBe('é');
+    // Dictation after the letter: the letter stays and the words follow it.
+    expect(composedText('e hello', at.strip)).toBe('e hello');
+  });
+
+  it('leaves out a mirrored letter the note no longer has, and starts at the caret otherwise', () => {
+    const doc = TextDocument.fromString('ab');
+    const gone = compositionStart({ kind: 'context', text: 'x' }, doc, 2);
+    expect(gone).toEqual({ start: 2, text: '', strip: 'x' });
+    expect(composedText('x hello', gone.strip)).toBe(' hello');
+    expect(compositionStart(emptyMirror, doc, 0)).toEqual({ start: 0, text: '', strip: '' });
+    expect(compositionStart({ kind: 'selection', text: 'ab' }, doc, 0)).toEqual({
+      start: 0,
+      text: '',
+      strip: '',
+    });
   });
 
   it('replaces what dictation wrote each time it changes, and undoes as one step', () => {
