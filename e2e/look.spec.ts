@@ -1,4 +1,8 @@
+import type { Page } from '@playwright/test';
 import { editor, expect, openApp, openNote, openSettings, test } from './fixtures.ts';
+
+/** The tabs picked with ⌘-click (the strip marks them while more than one is picked). */
+const multi = (page: Page) => page.getByRole('tab').and(page.locator('[data-selected="true"]'));
 
 test.describe('Two layouts', () => {
   test.beforeEach(async ({ seed, page }) => {
@@ -63,7 +67,7 @@ test.describe('Two layouts', () => {
     await tabs.nth(0).click({ modifiers: ['ControlOrMeta'] });
     await tabs.nth(1).click({ modifiers: ['ControlOrMeta'] });
     await expect(tabs.nth(3)).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('.pn-tab-multi')).toHaveCount(3);
+    await expect(multi(page)).toHaveCount(3);
     // Drag the first selected tab past the third: the three selected land together after it.
     const from = (await tabs.nth(0).boundingBox())!;
     const to = (await tabs.nth(2).boundingBox())!;
@@ -82,10 +86,10 @@ test.describe('Two layouts', () => {
     const tabs = page.getByRole('tablist', { name: 'Open notes' }).getByRole('tab');
     await expect(tabs).toHaveCount(3);
     await tabs.nth(0).click({ modifiers: ['ControlOrMeta'] });
-    await expect(page.locator('.pn-tab-multi')).toHaveCount(2);
+    await expect(multi(page)).toHaveCount(2);
     await tabs.nth(1).click({ button: 'right' });
     await expect(page.getByRole('menuitem', { name: 'Close Tab' })).toBeVisible();
-    await expect(page.locator('.pn-tab-multi')).toHaveCount(0);
+    await expect(multi(page)).toHaveCount(0);
     await page.keyboard.press('Escape');
     await page.keyboard.press('ControlOrMeta+KeyW');
     await expect(tabs).toHaveCount(2);
@@ -140,6 +144,41 @@ test.describe('Two layouts', () => {
     await expect(tabs.first()).toBeInViewport({ ratio: 1 });
   });
 
+  test('the window keys in Keyboard Shortcuts each do what the table says', async ({ page }) => {
+    const tree = page.getByRole('tree', { name: 'Files' });
+    await openNote(page, 'welcome');
+    await openNote(page, 'empty');
+    // ⇧⌘[ / ⇧⌘] step through the tabs.
+    await page.keyboard.press('ControlOrMeta+Shift+BracketLeft');
+    await expect(page.getByRole('tab', { name: /Welcome/, selected: true })).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+Shift+BracketRight');
+    await expect(page.getByRole('tab', { name: /Empty/, selected: true })).toBeVisible();
+    // ⌘F opens Find in the note with the caret in its box; Esc goes back to the note.
+    await page.keyboard.press('ControlOrMeta+KeyF');
+    await expect(page.getByRole('textbox', { name: 'Find in note' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(editor(page)).toBeFocused();
+    // ⌥⌘S puts the keyboard in the file tree, ⌥⌘E back in the note.
+    await page.keyboard.press('Alt+ControlOrMeta+KeyS');
+    await expect(tree).toBeFocused();
+    await expect(tree.getByRole('treeitem', { name: 'Empty.md' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Alt+ControlOrMeta+KeyE');
+    await expect(editor(page)).toBeFocused();
+    // ⌘\ hides the sidebar and shows it again.
+    await page.keyboard.press('ControlOrMeta+Backslash');
+    await expect(tree).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+Backslash');
+    await expect(tree).toBeVisible();
+    // ⇧⌘N asks for a new folder's name; ⌘, opens Settings.
+    await page.keyboard.press('ControlOrMeta+Shift+KeyN');
+    const folder = page.getByRole('dialog', { name: 'New Folder' });
+    await expect(folder).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(folder).toBeHidden();
+    await page.keyboard.press('ControlOrMeta+Comma');
+    await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
+  });
+
   test('the window holds the whole shell, with nothing below the bottom edge', async ({ page }) => {
     await openNote(page, 'welcome');
     const fits = await page.evaluate(() => {
@@ -155,7 +194,7 @@ test.describe('Two layouts', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 700 });
-    const panel = page.locator('.pn-sidebar');
+    const panel = page.getByRole('complementary');
     await expect(panel).toBeVisible();
     await page.getByRole('tree', { name: 'Files' }).getByRole('treeitem', { name: 'Welcome.md' }).click();
     await expect(editor(page)).toBeFocused();

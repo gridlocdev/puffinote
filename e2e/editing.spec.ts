@@ -34,7 +34,7 @@ test.describe('Formatting as you type', () => {
     await openApp(page);
     await openNote(page, 'codes');
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    const copy = page.locator('.pn-code-copy');
+    const copy = page.getByRole('button', { name: /^Cop(y|ied)$/ });
     await expect(copy).toHaveAttribute('title', 'Copy the code in this block to the clipboard');
     await copy.click();
     await expect(copy).toContainText('Copied');
@@ -48,6 +48,74 @@ test.describe('Formatting as you type', () => {
     expect(layer.blend).toBe('multiply');
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('.pn-selection-layer')).toHaveCSS('mix-blend-mode', 'screen');
+  });
+
+  test('the editing keys in Keyboard Shortcuts each do what the table says', async ({ page }) => {
+    writeData('Keys.md', '# Keys\n\nalpha\n\n- one\n- two\n- three\n');
+    await openApp(page);
+    await openNote(page, 'keys');
+    const main = page.getByRole('main');
+    const saved = async (want: RegExp) => {
+      await letAutosave(page);
+      await expect.poll(() => readData('Keys.md')).toMatch(want);
+    };
+    // ⌘→ / ⌘← go to the end and the start of the row.
+    await main.getByText('alpha', { exact: true }).click();
+    await page.keyboard.press('ControlOrMeta+ArrowRight');
+    await page.keyboard.press('ControlOrMeta+ArrowLeft');
+    await page.keyboard.type('<');
+    // ⌘B / ⌘I / ⌘E wrap the selection.
+    for (const [key, word] of [
+      ['KeyB', 'bold'],
+      ['KeyI', 'it'],
+      ['KeyE', 'code'],
+    ] as const) {
+      await page.keyboard.press('ControlOrMeta+ArrowRight');
+      await page.keyboard.type(` ${word}`);
+      for (let i = 0; i < word.length; i++) await page.keyboard.press('Shift+ArrowLeft');
+      await page.keyboard.press(`ControlOrMeta+${key}`);
+    }
+    await saved(/\n<alpha \*\*bold\*\* \*it\* `code`\n/);
+    // ⌘2 makes the line a heading, ⌘0 a paragraph again.
+    await page.keyboard.press('ControlOrMeta+Digit2');
+    await saved(/\n## <alpha/);
+    await page.keyboard.press('ControlOrMeta+Digit0');
+    await saved(/\n\n<alpha/);
+    // ⌘L puts a checkbox on a list item; ⌥↓ moves it down one; ⌥⌘↑ to the top of the list.
+    await main.getByText('two', { exact: true }).click();
+    await page.keyboard.press('ControlOrMeta+KeyL');
+    await saved(/- \[.\] two\n/);
+    await page.keyboard.press('Alt+ArrowDown');
+    await saved(/- one\n- three\n- \[.\] two\n/);
+    await page.keyboard.press('Alt+ControlOrMeta+ArrowUp');
+    await saved(/- \[.\] two\n- one\n- three\n/);
+    // PageDown / PageUp move the caret a screen: in a short note, to the last line and back to the first.
+    await page.keyboard.press('PageDown');
+    await page.keyboard.type('Z');
+    await page.keyboard.press('PageUp');
+    await page.keyboard.type('Y');
+    await saved(/^[^\n]*Y[^\n]*Keys[\s\S]*three[\s\S]*Z/);
+  });
+
+  test('⌘-click opens a link, and a click on a picture previews it', async ({ seed, page }) => {
+    seed('basic');
+    await page.context().route('https://example.com/**', (r) => r.fulfill({ body: 'example' }));
+    await openApp(page);
+    await openNote(page, 'welcome');
+    const opened = page.context().waitForEvent('page');
+    await page
+      .getByRole('main')
+      .getByText('link', { exact: true })
+      .click({ modifiers: ['ControlOrMeta'] });
+    const tab = await opened;
+    await expect.poll(() => tab.url()).toContain('example.com');
+    await tab.close();
+    await openNote(page, 'packing');
+    await page.getByRole('main').locator('img[src*="square.png"]').click();
+    const preview = page.getByRole('dialog', { name: 'square.png' });
+    await expect(preview).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(preview).toBeHidden();
   });
 
   test('Enter at the end of a task starts the next task', async ({ page }) => {
