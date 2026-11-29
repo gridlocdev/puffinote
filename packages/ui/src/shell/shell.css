@@ -443,6 +443,45 @@
   color: var(--pn-text-strong);
 }
 
+/* Several tabs selected with ⌘-click or Ctrl+click: tinted, the one in front ringed (PRD §7). */
+.pn-tab.pn-tab-multi {
+  background: var(--pn-row-selected-focus);
+  color: var(--pn-text-strong);
+}
+
+.pn-tab-multi[aria-selected='true'] {
+  box-shadow: inset 0 0 0 1px var(--pn-accent);
+}
+
+.pn-tab-dragged {
+  opacity: 0.45;
+}
+
+/* Where dragged tabs would land: a bar in the gap before (or after) a tab. */
+.pn-tab-drop-before,
+.pn-tab-drop-after {
+  position: relative;
+}
+
+.pn-tab-drop-before::before,
+.pn-tab-drop-after::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--pn-accent);
+}
+
+.pn-tab-drop-before::before {
+  left: -3px;
+}
+
+.pn-tab-drop-after::after {
+  right: -3px;
+}
+
 /* ----- Library layout ----- */
 
 .pn-library {

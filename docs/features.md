@@ -20,7 +20,7 @@ Paste or drop a picture and Puffinote saves it in the notebook and links it. Cli
 
 The **Layout** setting picks one of two layouts:
 
-- **Icon rail:** an icon rail with a floating panel (Files, Filter, Search, Outline and Recent) and notes in tabs.
+- **Icon rail:** an icon rail with a floating panel (Files, Filter, Search, Outline and Recent) and notes in tabs. Drag tabs to reorder them, and `⌘`-click or `Ctrl`-click several to close, pin or move them together.
 - **Library:** a library of folders beside a list of notes, one note at a time.
 
 ## Finding things

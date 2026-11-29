@@ -51,6 +51,32 @@ test.describe('Two layouts', () => {
     }
   });
 
+  test('⌘-click selects several tabs: a drag moves them together and ⌘W closes them all', async ({
+    page,
+  }) => {
+    for (const name of ['welcome', 'empty', 'café', 'packing']) await openNote(page, name);
+    const tabs = page.getByRole('tablist', { name: 'Open notes' }).getByRole('tab');
+    const names = () => tabs.evaluateAll((els) => els.map((el) => el.getAttribute('title')));
+    await expect(tabs).toHaveCount(4);
+    const before = await names();
+    // The last opened is in front; ⌘-click the first two.
+    await tabs.nth(0).click({ modifiers: ['ControlOrMeta'] });
+    await tabs.nth(1).click({ modifiers: ['ControlOrMeta'] });
+    await expect(tabs.nth(3)).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.pn-tab-multi')).toHaveCount(3);
+    // Drag the first selected tab past the third: the three selected land together after it.
+    const from = (await tabs.nth(0).boundingBox())!;
+    const to = (await tabs.nth(2).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width * 0.8, to.y + to.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(names).toEqual([before[2], before[0], before[1], before[3]]);
+    await page.keyboard.press('ControlOrMeta+KeyW');
+    await expect(tabs).toHaveCount(1);
+    await expect(tabs.first()).toHaveAttribute('title', before[2]!);
+  });
+
   test('⇧⌘T brings back the tab closed last, in its place', async ({ page }) => {
     await openNote(page, 'welcome');
     await openNote(page, 'empty');

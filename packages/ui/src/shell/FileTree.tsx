@@ -13,6 +13,7 @@ import {
 } from '../notebook/tree.ts';
 import { baseName, parentOf } from '../platform/paths.ts';
 import { useFileDrop } from './fileDrop.ts';
+import { isCtrlClickMenu, togglesItem } from './multiSelect.ts';
 import { Icon } from './Icon.tsx';
 import type { ShellModel } from './shellModel.ts';
 
@@ -400,6 +401,7 @@ export function FileTree(props: {
       onContextMenu={(e) => {
         if ((e.target as HTMLElement).closest('[data-path]')) return;
         e.preventDefault();
+        if (isCtrlClickMenu(e)) return;
         openMenu(null, { x: e.clientX, y: e.clientY });
       }}
     >
@@ -428,10 +430,11 @@ export function FileTree(props: {
               if (e.shiftKey) e.preventDefault();
             }}
             onClick={(e) => {
-              if (suppressClick.current) return;
-              // Shift+click selects the rows from the last one clicked; ⌘-click (Ctrl+click off macOS) adds or
-              // takes out one row. Neither opens anything, and the keyboard goes to the tree (PRD §6.1).
-              if (e.shiftKey || (isMac ? e.metaKey : e.ctrlKey)) {
+              // A Mac Ctrl+click was handled as the right-click it also is.
+              if (suppressClick.current || isCtrlClickMenu(e)) return;
+              // Shift+click selects the rows from the last one clicked; ⌘-click or Ctrl+click adds or takes out
+              // one row. Neither opens anything, and the keyboard goes to the tree (PRD §6.1).
+              if (e.shiftKey || togglesItem(e)) {
                 if (e.shiftKey) extendTo(n.path);
                 else toggle(n.path);
                 ref.current?.focus();
@@ -470,6 +473,11 @@ export function FileTree(props: {
             }}
             onContextMenu={(e) => {
               e.preventDefault();
+              if (isCtrlClickMenu(e)) {
+                toggle(n.path);
+                ref.current?.focus();
+                return;
+              }
               // A right-click on one of several selected rows keeps them all, so Delete… takes them all.
               if (!selectedPaths.has(n.path) || selectedPaths.size < 2) nb.selected.value = n.path;
               else if (selected !== n.path)

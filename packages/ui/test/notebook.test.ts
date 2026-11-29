@@ -220,6 +220,79 @@ describe('Notebook pinned tabs', () => {
   });
 });
 
+describe('Notebook tab selection', () => {
+  async function four() {
+    const { nb } = await open({ 'a.md': '', 'b.md': '', 'c.md': '', 'd.md': '' });
+    const tabs = [
+      (await nb.openFile('a.md'))!,
+      (await nb.openFile('b.md'))!,
+      (await nb.openFile('c.md'))!,
+      (await nb.openFile('d.md'))!,
+    ];
+    return { nb, tabs };
+  }
+  const names = (tabs: readonly { path: { value: string } }[]) => tabs.map((t) => t.path.value);
+
+  it('adds and takes out tabs with ⌘-click, in strip order, leaving the front tab where it is', async () => {
+    const { nb, tabs } = await four();
+    const [a, b, , d] = tabs;
+    nb.activate(b!);
+    nb.toggleTabSelected(d!);
+    nb.toggleTabSelected(a!);
+    expect(names(nb.selectedTabs())).toEqual(['a.md', 'b.md', 'd.md']);
+    expect(nb.active.value).toBe(b);
+    nb.toggleTabSelected(a!);
+    expect(names(nb.selectedTabs())).toEqual(['b.md', 'd.md']);
+    // Taking out the front tab brings the next selected one forward.
+    nb.toggleTabSelected(b!);
+    expect(nb.active.value).toBe(d);
+    expect(names(nb.selectedTabs())).toEqual(['d.md']);
+    // The last selected tab stays.
+    nb.toggleTabSelected(d!);
+    expect(names(nb.selectedTabs())).toEqual(['d.md']);
+  });
+
+  it('drops the selection when another tab comes to the front', async () => {
+    const { nb, tabs } = await four();
+    const [a, b, c] = tabs;
+    nb.activate(a!);
+    nb.toggleTabSelected(b!);
+    nb.activate(c!);
+    expect(names(nb.selectedTabs())).toEqual(['c.md']);
+    nb.toggleTabSelected(a!);
+    await nb.openFile('d.md');
+    expect(names(nb.selectedTabs())).toEqual(['d.md']);
+  });
+
+  it('keeps the rest selected when a selected tab closes', async () => {
+    const { nb, tabs } = await four();
+    const [a, b, c] = tabs;
+    nb.activate(a!);
+    nb.toggleTabSelected(b!);
+    nb.toggleTabSelected(c!);
+    nb.closeTab(b!);
+    expect(names(nb.selectedTabs())).toEqual(['a.md', 'c.md']);
+    nb.closeTab(a!);
+    expect(nb.tabSelection.value).toEqual([]);
+  });
+
+  it('moves several tabs together, keeping their order and the pinned ones first', async () => {
+    const { nb, tabs } = await four();
+    const [a, b, c, d] = tabs;
+    nb.moveTabs([a!, c!], null);
+    expect(names(nb.tabs.value)).toEqual(['b.md', 'd.md', 'a.md', 'c.md']);
+    nb.moveTabs([c!, d!], b!);
+    expect(names(nb.tabs.value)).toEqual(['d.md', 'c.md', 'b.md', 'a.md']);
+    // Dropping them before one of themselves changes nothing.
+    nb.moveTabs([b!, a!], a!);
+    expect(names(nb.tabs.value)).toEqual(['d.md', 'c.md', 'b.md', 'a.md']);
+    nb.setTabPinned(a!, true);
+    nb.moveTabs([b!], a!);
+    // A drop before a pinned tab can't put an unpinned one among the pinned.
+    expect(names(nb.tabs.value)).toEqual(['a.md', 'b.md', 'd.md', 'c.md']);
+  });
+});
+
 describe('Notebook files', () => {
   it('creates notes with .md and unique folders', async () => {
     const { store, nb } = await open({ 'a.md': '' });

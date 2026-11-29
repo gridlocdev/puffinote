@@ -247,6 +247,31 @@ describe('ShellModel context menus run through the catalog', () => {
     m.session.set(null);
   });
 
+  it('pins and closes every selected tab when opened on one of them', async () => {
+    const store = new MemoryStore('N', { 'a.md': '', 'b.md': '', 'c.md': '' });
+    const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
+    const m = new ShellModel();
+    m.session.set(nb);
+    const a = (await nb.openFile('a.md'))!;
+    const b = (await nb.openFile('b.md'))!;
+    const c = (await nb.openFile('c.md'))!;
+    nb.activate(a);
+    nb.toggleTabSelected(c);
+    // A tab outside the selection gets the one-tab menu.
+    m.openTabMenu(b, { x: 0, y: 0 });
+    expect(menuItem(m, 'Pin Tab')).toBeTruthy();
+    m.openTabMenu(c, { x: 0, y: 0 });
+    menuItem(m, 'Pin 2 Tabs').run();
+    expect([a, b, c].map((t) => t.pinned.value)).toEqual([true, false, true]);
+    m.openTabMenu(a, { x: 0, y: 0 });
+    menuItem(m, 'Unpin 2 Tabs').run();
+    expect(nb.tabs.value.map((t) => t.path.value)).toEqual(['a.md', 'c.md', 'b.md']);
+    m.openTabMenu(c, { x: 0, y: 0 });
+    menuItem(m, 'Close 2 Tabs').run();
+    await vi.waitFor(() => expect(nb.tabs.value.map((t) => t.path.value)).toEqual(['b.md']));
+    m.session.set(null);
+  });
+
   it('moves the file it was opened on, not the selected one', async () => {
     const store = new MemoryStore('N', { 'a.md': '', 'b.md': '' });
     const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });

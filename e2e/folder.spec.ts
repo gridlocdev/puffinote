@@ -85,6 +85,21 @@ test.describe('Keeping up with the folder', () => {
     await expect(row('Welcome.md')).toHaveAttribute('aria-selected', 'true');
   });
 
+  test('⌘-click adds rows to the selection and takes them out, without opening them', async ({ page }) => {
+    const tree = page.getByRole('tree', { name: 'Files' });
+    const row = (name: string) => tree.getByRole('treeitem', { name });
+    await row('Café ☕ notes.md').click({ modifiers: ['Alt'] });
+    await row('Welcome.md').click({ modifiers: ['ControlOrMeta'] });
+    await row('Empty.md').click({ modifiers: ['ControlOrMeta'] });
+    await row('Welcome.md').click({ modifiers: ['ControlOrMeta'] });
+    await expect(row('Café ☕ notes.md')).toHaveAttribute('aria-selected', 'true');
+    await expect(row('Empty.md')).toHaveAttribute('aria-selected', 'true');
+    await expect(row('Welcome.md')).toHaveAttribute('aria-selected', 'false');
+    await expect(page.getByRole('tab')).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+Backspace');
+    await expect(page.getByRole('dialog', { name: 'Delete 2 items?' })).toBeVisible();
+  });
+
   test('Move To a folder that has a note of the same name offers to rename the one moving', async ({
     page,
   }) => {

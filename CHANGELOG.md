@@ -4,7 +4,8 @@
 
 ### What's new
 
-- Select several rows in the file tree with Shift+click (or `⇧↑` / `⇧↓`) and `⌘`-click, then delete or drag them all at once.
+- Select several rows in the file tree with Shift+click (or `⇧↑` / `⇧↓`) and `⌘`-click or `Ctrl`-click, then delete or drag them all at once.
+- Drag tabs to reorder them. `⌘`-click or `Ctrl`-click selects several tabs, and `⌘W`, Pin Tab and a drag act on all of them.
 - Videos (`.mp4`, `.webm`, `.mov`) linked or embedded in a note play in place with their own controls, in the desktop app and on a NAS.
 - **Show in Sidebar** in the right-click menu of a tab or a search result shows that note in the file tree.
 - `just install-cli` puts the `puffinote` command on your PATH, so `puffinote Note.md` opens the note in a window that edits just that file.

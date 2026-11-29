@@ -675,11 +675,14 @@ export class ShellModel {
   /** A tab's right-click menu: pin it, show it in the sidebar, or close it, the others, or all of them. */
   openTabMenu(tab: Tab, at: { x: number; y: number }): void {
     const target = { tabId: tab.id };
+    // With several tabs selected, Pin and Close take them all (PRD §7).
+    const n = this.tabsFor(tab).length;
+    const tabs = n > 1 ? `${n} Tabs` : 'Tab';
     const items = [
-      this.commandItem('shell.pinTab', target, { label: tab.pinned.peek() ? 'Unpin Tab' : 'Pin Tab' }),
+      this.commandItem('shell.pinTab', target, { label: `${tab.pinned.peek() ? 'Unpin' : 'Pin'} ${tabs}` }),
       this.commandItem('shell.showInSidebar', target),
       null,
-      this.commandItem('shell.closeTab', target, { shortcut: undefined }),
+      this.commandItem('shell.closeTab', target, { shortcut: undefined, label: `Close ${tabs}` }),
       this.commandItem('shell.closeOtherTabs', target),
       this.commandItem('shell.closeAllTabs', undefined, { shortcut: undefined }),
     ];
@@ -1182,13 +1185,29 @@ export class ShellModel {
     return true;
   }
 
+  /**
+   * The tabs a command on `tab` acts on (PRD §7): every selected tab when `tab` is one of several selected,
+   * else `tab` alone.
+   */
+  tabsFor(tab: Tab): Tab[] {
+    const selected = this.notebook.peek()?.selectedTabs() ?? [];
+    return selected.length > 1 && selected.includes(tab) ? selected : [tab];
+  }
+
+  /** Close `tab`, or every selected tab when it is one of them, asking about each unsaved one in turn. */
+  async closeSelectedTabs(tab: Tab): Promise<void> {
+    for (const t of this.tabsFor(tab)) if (!(await this.closeTab(t))) return;
+  }
+
+  /** Close every tab but `keep` (with the tabs selected with it) and the pinned ones. */
   async closeTabs(keep: Tab | null): Promise<void> {
     const nb = this.notebook.peek();
     if (!nb) return;
+    const kept = new Set(keep ? this.tabsFor(keep) : []);
     if (keep) nb.activate(keep);
     for (const t of [...nb.tabs.peek()]) {
       // Pinned tabs stay (PRD §7); ⌘W or the tab's own menu closes one.
-      if (t === keep || t.pinned.peek()) continue;
+      if (kept.has(t) || t.pinned.peek()) continue;
       if (!(await this.closeTab(t))) return;
     }
   }
@@ -1827,7 +1846,7 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       enabled: (t) => tabOf(t) !== null,
       run: async (target) => {
         const t = tabOf(target);
-        if (t) await m.closeTab(t);
+        if (t) await m.closeSelectedTabs(t);
       },
     },
     {
@@ -1856,7 +1875,13 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       active: (t) => tabOf(t)?.pinned.value ?? false,
       run: (target) => {
         const t = tabOf(target);
-        if (t) nb()?.setTabPinned(t, !t.pinned.peek());
+        const n = nb();
+        if (!t || !n) return;
+        const pinned = !t.pinned.peek();
+        // Pinning adds each at the end of the pinned group and unpinning at the start of the rest, so go
+        // backwards when unpinning to keep their order.
+        const list = m.tabsFor(t);
+        for (const each of pinned ? list : list.reverse()) n.setTabPinned(each, pinned);
       },
     },
     {

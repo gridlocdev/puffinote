@@ -561,6 +561,7 @@ export class Notebook {
     try {
       const tab = this.tabs.value.find((t) => t.path.value === path) ?? (await this.pendingOpen(path));
       if (ticket === this.frontTicket) {
+        if (tab !== this.active.peek()) this.tabSelection.value = [];
         this.active.value = tab;
         this.touchRecent(path);
       }
@@ -734,9 +735,58 @@ export class Notebook {
   }
 
   activate(tab: Tab | null): void {
+    // Showing another tab leaves just that one selected (PRD §7).
+    if (tab !== this.active.peek() && this.tabSelection.peek().length > 0) this.tabSelection.value = [];
     this.frontTicket++;
     this.active.value = tab;
     if (tab) this.touchRecent(tab.path.value);
+  }
+
+  /**
+   * Tabs selected alongside the active one with ⌘-click or Ctrl+click (PRD §7), so Close, Pin and a drag take
+   * them all. Showing another tab any other way clears it.
+   */
+  readonly tabSelection = signal<readonly Tab[]>([]);
+
+  /** The selected tabs in strip order: the active one and those selected with it. */
+  selectedTabs(): Tab[] {
+    const active = this.active.value;
+    if (!active) return [];
+    const extra = new Set(this.tabSelection.value);
+    return this.tabs.value.filter((t) => t === active || extra.has(t));
+  }
+
+  /**
+   * ⌘-click or Ctrl+click on a tab (PRD §7): add it to the selection or take it out, leaving the tab in front
+   * where it is. Taking out the tab in front brings the next selected one forward.
+   */
+  toggleTabSelected(tab: Tab): void {
+    const active = this.active.peek();
+    if (!active || !this.tabs.peek().includes(tab)) return;
+    const extras = this.tabSelection.peek();
+    if (tab !== active) {
+      this.tabSelection.value = extras.includes(tab) ? extras.filter((t) => t !== tab) : [...extras, tab];
+      return;
+    }
+    const rest = this.selectedTabs().filter((t) => t !== tab);
+    const next = rest[0];
+    if (!next) return;
+    this.activate(next);
+    this.tabSelection.value = rest.slice(1);
+  }
+
+  /**
+   * Move `moving` (in their strip order) to just before `before`, or to the end when it is null: a drag along
+   * the strip (PRD §7). Pinned tabs stay ahead of the others.
+   */
+  moveTabs(moving: readonly Tab[], before: Tab | null): void {
+    const set = new Set(moving);
+    if (before && set.has(before)) return;
+    const tabs = this.tabs.peek();
+    const rest = tabs.filter((t) => !set.has(t));
+    const at = before ? rest.indexOf(before) : -1;
+    rest.splice(at < 0 ? rest.length : at, 0, ...tabs.filter((t) => set.has(t)));
+    this.tabs.value = pinnedFirst(rest);
   }
 
   /**
@@ -764,7 +814,11 @@ export class Notebook {
     if (!tab.recovered.peek()) this.options.recovery?.remove(tab.path.peek());
     const next = tabs.filter((t) => t !== tab);
     this.tabs.value = next;
-    if (this.active.value === tab) this.active.value = next[Math.min(i, next.length - 1)] ?? null;
+    const extras = this.tabSelection.peek();
+    if (this.active.value === tab) {
+      this.active.value = next[Math.min(i, next.length - 1)] ?? null;
+      if (extras.length > 0) this.tabSelection.value = [];
+    } else if (extras.includes(tab)) this.tabSelection.value = extras.filter((t) => t !== tab);
     tab.dispose();
   }
 
