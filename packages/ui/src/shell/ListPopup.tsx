@@ -119,9 +119,10 @@ export function QuickOpen(props: {
   );
 }
 
-/** Move To…: pick the folder a file or folder moves into (PRD §6.1), by part of its name. */
+/** Move To…: pick the folder files and folders move into (PRD §6.1), by part of its name. */
 export function MoveToPopup(props: {
-  readonly name: string;
+  /** What moves, as the title says it: “Ideas.md”, or 3 items. */
+  readonly subject: string;
   /** The folders it can move into; `''` is the top level. */
   readonly folders: readonly string[];
   readonly notebookName: string;
@@ -137,8 +138,8 @@ export function MoveToPopup(props: {
   };
   return (
     <ListPopup
-      label={`Move “${props.name}” To`}
-      placeholder={`Move “${props.name}” to…`}
+      label={`Move ${props.subject} To`}
+      placeholder={`Move ${props.subject} to…`}
       query={query}
       onQuery={(q) => {
         setQuery(q);

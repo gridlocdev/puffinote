@@ -100,6 +100,52 @@ test.describe('Keeping up with the folder', () => {
     await expect(page.getByRole('dialog', { name: 'Delete 2 items?' })).toBeVisible();
   });
 
+  test('the menu on several selected rows offers only what acts on them all, and Move To moves them all', async ({
+    page,
+  }) => {
+    const tree = page.getByRole('tree', { name: 'Files' });
+    const row = (name: string) => tree.getByRole('treeitem', { name });
+    await row('Café ☕ notes.md').click({ modifiers: ['Alt'] });
+    await row('Empty.md').click({ modifiers: ['ControlOrMeta'] });
+    await row('Empty.md').click({ button: 'right' });
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem')).toHaveText([
+      'Open 2 Files',
+      'Move 2 Items To…',
+      /^Delete 2 Items…/,
+    ]);
+    await menu.getByRole('menuitem', { name: 'Move 2 Items To…' }).click();
+    await expect(page.getByRole('dialog', { name: 'Move 2 items To' })).toBeVisible();
+    await page.keyboard.type('Trips');
+    await expect(page.getByRole('option', { name: /Trips/ })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => readDataIfThere('Trips/Empty.md')).toBeDefined();
+    await expect.poll(() => readDataIfThere('Trips/Café ☕ notes.md')).toBeDefined();
+    // One ⌘Z in the tree takes both back.
+    await row('Welcome.md').click({ modifiers: ['Alt'] });
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => readDataIfThere('Empty.md')).toBeDefined();
+    await expect.poll(() => readDataIfThere('Café ☕ notes.md')).toBeDefined();
+    await expect(page.getByText('Undid the move of 2 items.')).toBeVisible();
+  });
+
+  test('⌘Z in the file tree brings a deleted note back, and ⇧⌘Z deletes it again', async ({ page }) => {
+    const tree = page.getByRole('tree', { name: 'Files' });
+    await tree.getByRole('treeitem', { name: 'Empty.md' }).click({ modifiers: ['Alt'] });
+    await page.keyboard.press('ControlOrMeta+Backspace');
+    await page
+      .getByRole('dialog', { name: 'Delete “Empty.md”?' })
+      .getByRole('button', { name: /Move to Trash/ })
+      .click();
+    await expect.poll(() => readDataIfThere('Empty.md')).toBeUndefined();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => readDataIfThere('Empty.md')).toBeDefined();
+    await expect(tree.getByRole('treeitem', { name: 'Empty.md' })).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await expect.poll(() => readDataIfThere('Empty.md')).toBeUndefined();
+    await expect(page.getByText('Redid the deletion of “Empty.md”.')).toBeVisible();
+  });
+
   test('Move To a folder that has a note of the same name offers to rename the one moving', async ({
     page,
   }) => {

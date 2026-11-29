@@ -337,14 +337,17 @@ export function FileTree(props: {
   function moveAll(paths: readonly string[], dir: string) {
     const run = async () => {
       const landed: string[] = [];
-      for (const p of paths) {
-        if (parentOf(p) === dir) {
-          landed.push(p);
-          continue;
+      // One Undo takes them all back.
+      await nb.history.group(`the move of ${paths.length} items`, async () => {
+        for (const p of paths) {
+          if (parentOf(p) === dir) {
+            landed.push(p);
+            continue;
+          }
+          const to = await nb.move(p, dir);
+          if (to !== null) landed.push(to);
         }
-        const to = await nb.move(p, dir);
-        if (to !== null) landed.push(to);
-      }
+      });
       if (paths.length > 1 && landed.length > 0) {
         const lead = landed.at(-1)!;
         batch(() => {

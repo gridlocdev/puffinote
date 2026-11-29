@@ -1,8 +1,10 @@
 import type { NotebookStore } from '../platform/notebookStore.ts';
-import { baseName } from '../platform/paths.ts';
+import { baseName, joinPath, parentOf } from '../platform/paths.ts';
+import { copyOf, writeCopy, type FileCopy } from './fileCopy.ts';
 import {
   clearTrashEntry,
   emptyTrash,
+  freeName,
   hasNotebookTrash,
   listTrash,
   moveToTrash,
@@ -19,10 +21,23 @@ export interface TrashHost {
   exclusive<T>(fn: () => Promise<T>): Promise<T>;
   /** Items came back at `paths`: show them. */
   restored(paths: readonly string[]): Promise<void>;
-  /** Put a message in the status bar, with a button. */
-  offer(text: string, label: string, run: () => void): void;
   notify(kind: 'info' | 'error', text: string): void;
   report(e: unknown): void;
+}
+
+/**
+ * A deleted file or folder, with what Undo needs to bring it back: its entry in the notebook's Trash, or (on the
+ * desktop) a copy in memory. Neither when it was too big to keep.
+ */
+export interface Gone {
+  readonly path: string;
+  readonly item: TrashItem | null;
+  readonly copy: FileCopy | null;
+}
+
+/** Whether Undo can bring every one of `gone` back. */
+export function canBringBack(gone: readonly Gone[]): boolean {
+  return gone.length > 0 && gone.every((g) => g.item || g.copy);
 }
 
 /**
@@ -42,21 +57,47 @@ export class NotebookTrash {
   }
 
   /**
-   * Delete `path`, a `kind`, to the notebook's Trash or the system's. Returns the item in the notebook's
-   * Trash, or null when it went to the system's. Throws when it failed.
+   * Delete `path`, a `kind`, to the notebook's Trash or the system's. On the desktop it is read into memory
+   * first, spending `budget.left` bytes, so Undo can write it back; past the budget it can't be undone.
+   * Throws when it failed.
    */
-  async take(path: string, kind: 'file' | 'dir'): Promise<TrashItem | null> {
+  async take(path: string, kind: 'file' | 'dir', budget: { left: number }): Promise<Gone> {
     const { store } = this.#host;
-    if (this.available) return moveToTrash(store, path, kind);
+    if (this.available) return { path, item: await moveToTrash(store, path, kind), copy: null };
+    const copy = await copyOf(store, path, kind, budget).catch(() => null);
     await store.remove(path);
-    return null;
+    return { path, item: null, copy };
   }
 
-  /** The status bar says what went to the Trash, with Undo. */
-  offerUndo(items: readonly TrashItem[], text: string): void {
-    this.#host.offer(text, 'Undo', () => {
-      this.restore(items).catch((e: unknown) => this.#host.report(e));
+  /**
+   * Bring `gone` back (Undo after a delete): from the notebook's Trash, or written back from memory. Each goes
+   * where it was, under a free name when that is taken. Returns the paths they went to.
+   */
+  async bringBack(gone: readonly Gone[]): Promise<string[]> {
+    const items = gone.flatMap((g) => (g.item ? [g.item] : []));
+    if (items.length > 0) return this.restore(items);
+    const host = this.#host;
+    const put = await host.exclusive(async () => {
+      const out: string[] = [];
+      for (const g of gone) {
+        if (host.closed() || !g.copy) continue;
+        try {
+          const dir = parentOf(g.path);
+          const at = joinPath(dir, await freeName(host.store, dir, baseName(g.path)));
+          await writeCopy(host.store, g.copy, at);
+          out.push(at);
+        } catch (e) {
+          host.report(e);
+        }
+      }
+      if (out.length > 0) await host.restored(out);
+      return out;
     });
+    this.#sayRestored(
+      gone.map((g) => g.path),
+      put,
+    );
+    return put;
   }
 
   /** What is in the notebook's Trash, newest first (none on the desktop, whose files go to the system Trash). */
@@ -88,17 +129,25 @@ export class NotebookTrash {
       if (put.length > 0) await host.restored(put);
       return put;
     });
-    if (out.length === 0) return out;
-    const renamed = items.length === 1 && out[0] !== items[0]!.path;
+    this.#sayRestored(
+      items.map((i) => i.path),
+      out,
+    );
+    return out;
+  }
+
+  /** The status bar says what came back, and under which name when the old one was taken. */
+  #sayRestored(was: readonly string[], out: readonly string[]): void {
+    if (out.length === 0) return;
+    const renamed = was.length === 1 && out[0] !== was[0];
     if (out.length === 1) {
-      host.notify(
+      this.#host.notify(
         'info',
         renamed
-          ? `Restored “${baseName(items[0]!.path)}” as “${baseName(out[0]!)}”: the name was taken.`
+          ? `Restored “${baseName(was[0]!)}” as “${baseName(out[0]!)}”: the name was taken.`
           : `Restored “${baseName(out[0]!)}”.`,
       );
-    } else host.notify('info', `Restored ${out.length} items.`);
-    return out;
+    } else this.#host.notify('info', `Restored ${out.length} items.`);
   }
 
   /** Delete everything in the notebook's Trash for good (the shell confirms first). */

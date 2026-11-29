@@ -21,9 +21,8 @@ import {
   PictureUsage,
 } from './attachments.ts';
 import type { Notice } from './notebook.ts';
-import type { NotebookTrash } from './notebookTrash.ts';
+import type { Gone } from './notebookTrash.ts';
 import type { Settings } from './settings.ts';
-import type { TrashItem } from './trash.ts';
 import { allFiles, fileKind, findNode, loadTree, stateDir, type FileStat, type TreeNode } from './tree.ts';
 
 /** What a notebook's pictures need of the notebook. */
@@ -31,7 +30,6 @@ export interface PicturesHost {
   readonly store: NotebookStore;
   /** The status line: the no-longer-used offer goes there, and comes down when a note shows them again. */
   readonly notice: Signal<Notice | null>;
-  readonly trash: NotebookTrash;
   settings(): Settings;
   tree(): TreeNode;
   /** Whether the notebook closed; a closed notebook changes no files. */
@@ -39,11 +37,10 @@ export interface PicturesHost {
   /** A note's text: its tab's, unsaved edits included, or what's on disk. Null when it can't be read. */
   noteText(path: string): Promise<string | null>;
   reloadTree(): Promise<void>;
-  /**
-   * Delete `path` and reconcile the notebook: false when it failed, the trash item when it went to the
-   * notebook's Trash, null otherwise.
-   */
-  deleteEntry(path: string): Promise<TrashItem | null | false>;
+  /** Delete `path` and reconcile the notebook: false when it failed, else what Undo needs to bring it back. */
+  deleteEntry(path: string): Promise<Gone | false>;
+  /** Say that `gone` went (`what`: “2 pictures”), with Undo when they can come back. */
+  deleted(gone: readonly Gone[], what: string): void;
   notify(kind: Notice['kind'], text: string): void;
   report(e: unknown): void;
 }
@@ -389,36 +386,30 @@ export class NotebookPictures {
     }
     const unused = paths.filter((p) => !linked.has(p));
     const kept = paths.length - unused.length;
-    const { done, items } = await this.#deleteEach(unused);
+    const gone = await this.#deleteEach(unused);
     if (kept > 0) {
       const which = kept === 1 ? `“${baseName(paths.find((p) => linked.has(p))!)}”` : `${kept} pictures`;
       this.#host.notify('info', `Kept ${which}: a note shows ${kept === 1 ? 'it' : 'them'} again.`);
-    } else this.#sayDeleted(done, items);
+    } else this.#sayDeleted(gone);
   }
 
   /** Delete each of `paths`, whoever shows them (Delete Picture's Delete File). */
   async removeAll(paths: readonly string[]): Promise<void> {
     if (this.#host.closed()) return;
-    const { done, items } = await this.#deleteEach(paths);
-    this.#sayDeleted(done, items);
+    this.#sayDeleted(await this.#deleteEach(paths));
   }
 
-  async #deleteEach(paths: readonly string[]): Promise<{ done: number; items: TrashItem[] }> {
-    let done = 0;
-    const items: TrashItem[] = [];
+  async #deleteEach(paths: readonly string[]): Promise<Gone[]> {
+    const gone: Gone[] = [];
     for (const p of paths) {
       const result = await this.#host.deleteEntry(p);
-      if (result === false) continue;
-      done++;
-      if (result) items.push(result);
+      if (result) gone.push(result);
     }
-    return { done, items };
+    return gone;
   }
 
-  #sayDeleted(done: number, items: readonly TrashItem[]): void {
-    if (done === 0) return;
-    const what = `${done} ${done === 1 ? 'picture' : 'pictures'}`;
-    if (items.length > 0) this.#host.trash.offerUndo(items, `Moved ${what} to the notebook’s Trash.`);
-    else this.#host.notify('info', `Moved ${what} to the Trash.`);
+  #sayDeleted(gone: readonly Gone[]): void {
+    if (gone.length === 0) return;
+    this.#host.deleted(gone, `${gone.length} ${gone.length === 1 ? 'picture' : 'pictures'}`);
   }
 }

@@ -78,7 +78,69 @@ describe('ShellModel Move To', () => {
     const menu = m.overlay.value;
     const item = menu?.kind === 'menu' ? menu.items.find((i) => i?.label === 'Move To…') : undefined;
     item?.run();
-    expect(m.overlay.value).toEqual({ kind: 'moveTo', path: 'top.md' });
+    expect(m.overlay.value).toEqual({ kind: 'moveTo', paths: ['top.md'] });
+    m.session.set(null);
+  });
+});
+
+describe('ShellModel menu on several selected rows', () => {
+  it('offers only what acts on them all, and opens and moves them all', async () => {
+    const opened: string[] = [];
+    const store = new MemoryStore('N', { 'a.md': '', 'b.txt': '', 'f/c.pdf': '', 'g/x.md': '' });
+    Object.assign(store, { openExternal: async (p: string) => void opened.push(p) });
+    const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
+    const m = new ShellModel();
+    m.session.set(nb);
+    nb.expanded.value = new Set(['f', 'g']);
+    nb.selected.value = 'b.txt';
+    nb.range.value = { anchor: 'f', lead: 'b.txt', paths: ['f', 'f/c.pdf', 'a.md', 'b.txt'] };
+    const labels = () => {
+      const o = m.overlay.value;
+      return o?.kind === 'menu' ? o.items.map((i) => i?.label ?? '—') : [];
+    };
+    const run = (label: string) => {
+      const o = m.overlay.value;
+      const item = o?.kind === 'menu' ? o.items.find((i) => i?.label === label) : undefined;
+      if (!item) throw new Error(`no ${label}`);
+      m.close();
+      item.run();
+    };
+    m.openFileMenu(findNode(nb.tree.value, 'a.md'), '', { x: 0, y: 0 });
+    expect(labels()).toEqual([
+      'Open 3 Files',
+      'Open 3 Files in Default App',
+      '—',
+      'Move 4 Items To…',
+      '—',
+      'Delete 4 Items…',
+    ]);
+    run('Open 3 Files in Default App');
+    await vi.waitFor(() => expect(opened).toEqual(['f/c.pdf', 'a.md', 'b.txt']));
+    // A row outside the selection gets its own full menu.
+    m.openFileMenu(findNode(nb.tree.value, 'g/x.md'), 'g', { x: 0, y: 0 });
+    expect(labels()).toContain('Rename…');
+    m.close();
+    m.openFileMenu(findNode(nb.tree.value, 'a.md'), '', { x: 0, y: 0 });
+    run('Move 4 Items To…');
+    // The folder takes what is in it along, so three items move.
+    expect(m.overlay.value).toEqual({ kind: 'moveTo', paths: ['f', 'a.md', 'b.txt'] });
+    expect(m.moveTargets(['f', 'a.md', 'b.txt'])).toEqual(['g']);
+    m.close();
+    await m.moveAllTo(['f', 'a.md', 'b.txt'], 'g');
+    expect(nb.tree.value.children.map((c) => c.path)).toEqual(['g']);
+    expect(findNode(nb.tree.value, 'g/f/c.pdf')).not.toBeNull();
+    m.session.set(null);
+  });
+
+  it('opens every selected note in a tab', async () => {
+    const store = new MemoryStore('N', { 'a.md': '', 'b.md': '', 'c.md': '' });
+    const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
+    const m = new ShellModel();
+    m.session.set(nb);
+    nb.selected.value = 'c.md';
+    nb.range.value = { anchor: 'a.md', lead: 'c.md', paths: ['a.md', 'c.md'] };
+    m.menuCatalog.run('shell.openFile', { path: 'a.md' });
+    await vi.waitFor(() => expect(nb.tabs.value.map((t) => t.path.value)).toEqual(['a.md', 'c.md']));
     m.session.set(null);
   });
 });
@@ -297,7 +359,7 @@ describe('ShellModel context menus run through the catalog', () => {
     m.openFileMenu(findNode(nb.tree.value, 'b.md')!, '', { x: 0, y: 0 });
     menuItem(m, 'Move To…').run();
     const o = m.overlay.value;
-    expect(o?.kind === 'moveTo' && o.path).toBe('b.md');
+    expect(o?.kind === 'moveTo' && o.paths).toEqual(['b.md']);
     m.session.set(null);
   });
 

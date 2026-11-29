@@ -4,7 +4,8 @@
 
 ### What's new
 
-- Select several rows in the file tree with Shift+click (or `⇧↑` / `⇧↓`) and `⌘`-click or `Ctrl`-click, then delete or drag them all at once.
+- Select several rows in the file tree with Shift+click (or `⇧↑` / `⇧↓`) and `⌘`-click or `Ctrl`-click, then delete, move or open them all at once. Their right-click menu offers only what acts on all of them.
+- **Undo for files.** With the file tree or the note list in front, `⌘Z` and `⇧⌘Z` undo and redo renames, moves, merges, new notes and folders, deletes, imports and restores from the Trash, as in Finder. The desktop app can undo a delete too: it keeps a copy until the window closes, and says first when a delete is too big for that.
 - Drag tabs to reorder them. `⌘`-click or `Ctrl`-click selects several tabs, and `⌘W`, Pin Tab and a drag act on all of them.
 - Videos (`.mp4`, `.webm`, `.mov`) linked or embedded in a note play in place with their own controls, in the desktop app and on a NAS.
 - **Show in Sidebar** in the right-click menu of a tab or a search result shows that note in the file tree.
@@ -40,6 +41,8 @@
 - The caret after a picture sits at its bottom right.
 - Move To offers to merge into a folder whose name differs only in case.
 - A reopened or newly opened tab scrolls into view in the tab strip.
+- Open in Default App on several selected files opens every one of them, not just the first.
+- Deleting on the desktop says what moved to the Trash, with Undo, as the browser and NAS did.
 
 ## 1.0.0
 

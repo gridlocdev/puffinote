@@ -136,7 +136,7 @@ async function moveToFreeName(
 }
 
 /** `name` if nothing in `dir` has it (ignoring case where the disk might), else `stem 2.ext`, `stem 3.ext`, … */
-async function freeName(store: NotebookStore, dir: string, name: string): Promise<string> {
+export async function freeName(store: NotebookStore, dir: string, name: string): Promise<string> {
   const entries = await store.list(dir).catch(() => []);
   const fold = store.capabilities.ignoresCase !== false;
   const key = (s: string) => (fold ? s.normalize('NFC').toLowerCase() : s.normalize('NFC'));

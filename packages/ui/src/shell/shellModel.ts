@@ -69,7 +69,7 @@ export interface RecentNotebook {
 export type Overlay =
   | { readonly kind: 'commands' }
   | { readonly kind: 'quickOpen' }
-  | { readonly kind: 'moveTo'; readonly path: string }
+  | { readonly kind: 'moveTo'; readonly paths: readonly string[] }
   | { readonly kind: 'settings' }
   | { readonly kind: 'shortcuts' }
   | { readonly kind: 'unusedPictures'; readonly paths: readonly string[] }
@@ -157,6 +157,8 @@ const NOTEBOOK_ONLY = new Set([
 ]);
 
 /** A command as a single-file window offers it: notebook ones hidden, Close Tab closing the window. */
+const UNDO_IDS = new Set(['edit.undo', 'edit.redo']);
+
 function forSingleFile(s: CommandSpec): CommandSpec {
   if (NOTEBOOK_ONLY.has(s.id) || (s.id.startsWith('view.sidebar.') && s.id !== 'view.sidebar.settings'))
     return { ...s, hidden: true, enabled: () => false };
@@ -279,6 +281,8 @@ export class ShellModel {
       nb?.selected.value,
       nb?.pinned.value,
       nb?.sidebarCollapsed.value,
+      nb?.history.undoable.value,
+      nb?.history.redoable.value,
       this.panelTucked.value,
       this.zoom.value,
       this.hasFindText.value,
@@ -288,16 +292,19 @@ export class ShellModel {
 
   constructor(host: ShellHost = {}) {
     this.host = host;
-    const all = [...shellCommandSpecs(this), ...this.pictureCommandSpecs()];
-    const shell = host.singleFile ? all.map(forSingleFile) : all;
-    this.shellIds = new Set(shell.map((s) => s.id));
-    this.shellCatalog = new CommandCatalog(shell);
-    const editor = markdownCommandSpecs({
+    const markdown = markdownCommandSpecs({
       state: () => this.activeState.peek(),
       focus: () => this.focusEditor(),
       input: () => document.querySelector<HTMLElement>('.pn-shell-main .pn-input'),
       sortTasks: () => this.notebook.peek()?.config.settings.peek().sortCheckedTasks ?? false,
     });
+    // Undo and Redo are the shell's: with the file list in front they take back file actions (PRD §6.1).
+    const undo = markdown.filter((s) => UNDO_IDS.has(s.id)).map((s) => this.undoByFocus(s));
+    const editor = markdown.filter((s) => !UNDO_IDS.has(s.id));
+    const all = [...shellCommandSpecs(this), ...this.pictureCommandSpecs(), ...undo];
+    const shell = host.singleFile ? all.map(forSingleFile) : all;
+    this.shellIds = new Set(shell.map((s) => s.id));
+    this.shellCatalog = new CommandCatalog(shell);
     this.menuCatalog = new CommandCatalog([...shell, ...editor]);
     // A question someone waits on (Save changes?, a name) takes no commands, from keys, menus or the palette:
     // answer it first.
@@ -309,6 +316,37 @@ export class ShellModel {
       const tab = this.activeTab.value;
       if (this.preview.peek() && this.preview.peek()!.tab !== tab) this.preview.value = null;
     });
+  }
+
+  /**
+   * Undo or Redo (`spec`, the editor's) by where the keyboard is, as in Finder (PRD §6.1): in the file tree or
+   * the note list, or with no note in front, it takes back the last file action; otherwise the note's text.
+   */
+  private undoByFocus(spec: CommandSpec): CommandSpec {
+    const redo = spec.id === 'edit.redo';
+    const files = () => {
+      const h = this.notebook.peek()?.history;
+      return !!h && (redo ? h.redoable.peek() : h.undoable.peek()) !== null;
+    };
+    return {
+      ...spec,
+      description: redo
+        ? 'Re-apply a change you undid: to the note, or to files from the file list.'
+        : 'Step backward through your changes: in the note, or to files from the file list.',
+      enabled: (t) => files() || (spec.enabled?.(t) ?? true),
+      run: (t) => {
+        const nb = this.notebook.peek();
+        if (nb && (this.filesInFront() || !this.activeState.peek()))
+          return nb.undoFiles(redo).then(() => undefined);
+        return spec.run(t);
+      },
+    };
+  }
+
+  /** Whether the keyboard is in the file tree or the note list. */
+  private filesInFront(): boolean {
+    if (typeof document === 'undefined') return false;
+    return !!document.activeElement?.closest('[role="tree"], .pn-notes-list');
   }
 
   /** Whether the Command Menu lists `c` now: an editor command only while a note is in front. */
@@ -613,6 +651,32 @@ export class ShellModel {
     const item = (id: string, target: CommandTarget, extra?: Partial<MenuItem>) =>
       this.commandItem(id, target, extra);
     const items: (MenuItem | null)[] = [];
+    // On one of several selected rows, only what acts on them all (PRD §6.1).
+    const several = node ? this.selectionFor(node.path) : [];
+    if (node && several.length > 1) {
+      const n = several.length;
+      const files = several.filter((p) => findNode(nb.tree.peek(), p)?.kind === 'file');
+      const path = node.path;
+      if (files.length > 0) {
+        const count = files.length === 1 ? 'File' : `${files.length} Files`;
+        items.push(item('shell.openFile', { path }, { label: `Open ${count}` }));
+        if (store.openExternal) {
+          items.push(item('shell.openExternal', { path }, { label: `Open ${count} in Default App` }));
+        }
+        items.push(null);
+      }
+      items.push(
+        item('shell.moveTo', { path }, { label: `Move ${n} Items To…` }),
+        null,
+        item(
+          'shell.delete',
+          { path },
+          { label: `Delete ${n} Items…`, danger: true, shortcut: treeDeleteKey },
+        ),
+      );
+      this.open({ kind: 'menu', x: at.x, y: at.y, items });
+      return;
+    }
     if (node?.kind === 'file') {
       const path = node.path;
       items.push(
@@ -680,7 +744,8 @@ export class ShellModel {
     const tabs = n > 1 ? `${n} Tabs` : 'Tab';
     const items = [
       this.commandItem('shell.pinTab', target, { label: `${tab.pinned.peek() ? 'Unpin' : 'Pin'} ${tabs}` }),
-      this.commandItem('shell.showInSidebar', target),
+      // Show in Sidebar shows one note, so it isn't offered for several.
+      ...(n > 1 ? [] : [this.commandItem('shell.showInSidebar', target)]),
       null,
       this.commandItem('shell.closeTab', target, { shortcut: undefined, label: `Close ${tabs}` }),
       this.commandItem('shell.closeOtherTabs', target),
@@ -1354,16 +1419,53 @@ export class ShellModel {
   }
 
   /**
-   * The folders `path` can move into (PRD §6.1), the top level (`''`) first: all but its own folder and, for a
-   * folder, itself and the folders in it. A folder that already has an item of the same name is listed too;
-   * picking it offers a new name (see `moveTo`).
+   * The folders `paths` can move into (PRD §6.1), the top level (`''`) first: all but the folder they are all
+   * in already and, for a folder, itself and the folders in it. A folder that already has an item of the same
+   * name is listed too; picking it offers a new name (see `moveTo`).
    */
-  moveTargets(path: string): string[] {
+  moveTargets(given: string | readonly string[]): string[] {
     const nb = this.notebook.peek();
     if (!nb) return [];
+    const paths = typeof given === 'string' ? [given] : given;
     return ['', ...allFolders(nb.tree.peek())].filter(
-      (dir) => parentOf(path) !== dir && !isWithin(dir, path),
+      (dir) => !paths.every((p) => parentOf(p) === dir) && !paths.some((p) => isWithin(dir, p)),
     );
+  }
+
+  /**
+   * `path` with the rows selected with it, in tree order, when it is one of several selected (PRD §6.1);
+   * otherwise just `path`.
+   */
+  selectionFor(path: string): string[] {
+    const selection = this.notebook.peek()?.selection() ?? [];
+    return selection.length > 1 && selection.includes(path) ? selection : [path];
+  }
+
+  /** The files among `selectionFor(path)`; just `path` when it is the only one. */
+  filesFor(path: string): string[] {
+    const paths = this.selectionFor(path);
+    if (paths.length === 1) return paths;
+    const tree = this.notebook.peek()?.tree.peek();
+    return paths.filter((p) => tree && findNode(tree, p)?.kind === 'file');
+  }
+
+  /**
+   * Move To… for several rows: each one not already in `dir` moves there in turn, asking about a name that is
+   * taken as `moveTo` does. They stay selected where they land.
+   */
+  async moveAllTo(given: readonly string[], dir: string): Promise<void> {
+    const nb = this.notebook.peek();
+    if (!nb) return;
+    const paths = topmostPaths(given);
+    if (paths.length === 1) return this.moveTo(paths[0]!, dir);
+    // One Undo takes them all back.
+    await nb.history.group(`the move of ${paths.length} items`, async () => {
+      for (const p of paths) {
+        if (parentOf(p) === dir) continue;
+        await this.moveTo(p, dir);
+        if (this.notebook.peek() !== nb) return;
+      }
+    });
   }
 
   /**
@@ -1461,10 +1563,8 @@ export class ShellModel {
    * Delete… from the tree: `path`, or every selected row when `path` is one of several selected (PRD §6.1).
    */
   async removeSelection(path: string): Promise<void> {
-    const nb = this.notebook.peek();
-    if (!nb || !path) return;
-    const selection = nb.selection();
-    await this.remove(selection.length > 1 && selection.includes(path) ? selection : [path]);
+    if (!path) return;
+    await this.remove(this.selectionFor(path));
   }
 
   async remove(given: string | readonly string[]): Promise<void> {
@@ -1483,6 +1583,9 @@ export class ShellModel {
     let message = nb.trash.available
       ? `${subject} moved to the notebook’s Trash, where Show Trash… can restore ${paths.length > 1 ? 'them' : 'it'}.`
       : `${subject} moved to the Trash.`;
+    if (!nb.canUndoDelete(paths)) {
+      message += ` ${paths.length > 1 ? 'They are' : 'It is'} too big for Puffinote to keep a copy, so Undo can’t bring ${paths.length > 1 ? 'them' : 'it'} back.`;
+    }
     const inside = (p: string) => paths.some((g) => isWithin(p, g));
     // Their tabs close without saving, so say what that loses.
     const unsaved = nb.dirtyTabs.filter((t) => inside(t.path.peek())).length;
@@ -1940,7 +2043,7 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       description: 'Move the selected file or folder to another folder.',
       group: 'File',
       enabled: (t) => !!pathOf(t),
-      run: (t) => m.open({ kind: 'moveTo', path: pathOf(t)! }),
+      run: (t) => m.open({ kind: 'moveTo', paths: topmostPaths(m.selectionFor(pathOf(t)!)) }),
     },
     {
       id: 'shell.openFile',
@@ -1949,7 +2052,10 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       group: 'File',
       hidden: true,
       enabled: (t) => !!t?.path,
-      run: (t) => m.openFile(t!.path!),
+      // Every selected file when it is one of several selected rows; folders among them stay as they are.
+      run: async (t) => {
+        for (const p of m.filesFor(t!.path!)) await m.openFile(p);
+      },
     },
     {
       id: 'shell.openExternal',
@@ -1958,7 +2064,9 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       group: 'File',
       hidden: true,
       enabled: (t) => !!t?.path && !!nb()?.store.openExternal,
-      run: (t) => nb()!.store.openExternal!(t!.path!),
+      run: async (t) => {
+        for (const p of m.filesFor(t!.path!)) await nb()!.store.openExternal!(p);
+      },
     },
     {
       id: 'shell.pinToTop',

@@ -45,7 +45,9 @@ import {
   type TreeNode,
 } from './tree.ts';
 import type { TrashItem } from './trash.ts';
-import { NotebookTrash } from './notebookTrash.ts';
+import { canBringBack, NotebookTrash, type Gone } from './notebookTrash.ts';
+import { COPY_LIMIT } from './fileCopy.ts';
+import { FileHistory, type FileStep } from './fileHistory.ts';
 import { NotebookPictures } from './notebookPictures.ts';
 import type { RecoveryStorage } from './recovery.ts';
 
@@ -172,6 +174,8 @@ export class Notebook {
   readonly config: NotebookSettings;
   /** Where deleted files go, and getting them back. */
   readonly trash: NotebookTrash;
+  /** Undo and Redo for file actions: renames, moves, new notes, deletes (PRD §6.1). */
+  readonly history = new FileHistory();
   readonly notice = signal<Notice | null>(null);
   /** Reading, saving and cleaning up the notebook's pictures. */
   readonly pictures: NotebookPictures;
@@ -238,9 +242,6 @@ export class Notebook {
         this.pictures.forget(paths);
         await this.reloadTree();
       },
-      offer: (text, label, run) => {
-        this.notice.value = { kind: 'info', text, action: { label, run } };
-      },
       notify: (kind, text) => this.notify(kind, text),
       report: (e) => this.report(e),
     });
@@ -255,6 +256,7 @@ export class Notebook {
         if (dir) this.toggleFolder(dir, true);
         await this.reloadTree().catch((e: unknown) => this.report(e));
         if (roots.length === 1) this.selected.value = roots[0]!;
+        this.history.record(this.appeared(`the import of ${what(roots)}`, roots));
       },
       notify: (kind, text) => this.notify(kind, text),
       picturePath: (notePath, ref) => this.pictures.pathOf(notePath, ref),
@@ -263,13 +265,13 @@ export class Notebook {
     this.pictures = new NotebookPictures({
       store,
       notice: this.notice,
-      trash: this.trash,
       settings: () => this.config.settings.peek(),
       tree: () => this.tree.peek(),
       closed: () => this.disposed,
       noteText: (path) => this.noteText(path),
       reloadTree: () => this.reloadTree(),
       deleteEntry: (path) => this.deleteEntry(path),
+      deleted: (gone, what) => this.deleted(gone, what),
       notify: (kind, text) => this.notify(kind, text),
       report: (e) => this.report(e),
     });
@@ -402,6 +404,8 @@ export class Notebook {
     for (const t of this.tabs.value) t.dispose();
     this.refreshTimer?.();
     this.pictures.dispose();
+    // Copies kept for undoing desktop deletes go with the window.
+    this.history.clear();
   }
 
   get name(): string {
@@ -1050,6 +1054,7 @@ export class Notebook {
       if (dir) this.toggleFolder(dir, true);
       await this.reloadTree();
       this.selected.value = path;
+      this.history.record(this.appeared(`the new note “${file}”`, [path]));
       await this.openFile(path);
       return path;
     });
@@ -1070,6 +1075,7 @@ export class Notebook {
       if (dir) this.toggleFolder(dir, true);
       await this.reloadTree();
       this.selected.value = path;
+      this.history.record(this.appeared(`the new folder “${name}”`, [path]));
       return path;
     });
   }
@@ -1078,7 +1084,11 @@ export class Notebook {
   async rename(path: string, name: string): Promise<string | null> {
     if (name === baseName(path)) return path;
     if (!this.checkName(name)) return null;
-    return this.relocate(path, (from) => joinPath(parentOf(from), name));
+    return this.relocate(
+      path,
+      (from) => joinPath(parentOf(from), name),
+      (from) => `the rename of “${baseName(from)}”`,
+    );
   }
 
   /**
@@ -1089,10 +1099,16 @@ export class Notebook {
   async move(path: string, dir: string, name?: string): Promise<string | null> {
     if (parentOf(path) === dir || isWithin(dir, path)) return null;
     if (name !== undefined && !this.checkName(name)) return null;
-    return this.relocate(path, (from) => {
-      const into = this.follow(dir);
-      return parentOf(from) === into || isWithin(into, from) ? null : joinPath(into, name ?? baseName(from));
-    });
+    return this.relocate(
+      path,
+      (from) => {
+        const into = this.follow(dir);
+        return parentOf(from) === into || isWithin(into, from)
+          ? null
+          : joinPath(into, name ?? baseName(from));
+      },
+      (from) => `the move of “${baseName(from)}”`,
+    );
   }
 
   /** Whether moving `path` into `dir` would do anything (the drag indicator shows only then). */
@@ -1129,9 +1145,14 @@ export class Notebook {
 
   /**
    * Move `path` to where `target` says, given where it is by the time the lock is free (a move before it may
-   * have taken it, or its folder, elsewhere). `target` returns null when there's nothing to do.
+   * have taken it, or its folder, elsewhere). `target` returns null when there's nothing to do. The move is
+   * recorded for Undo as `label` says.
    */
-  private async relocate(path: string, target: (from: string) => string | null): Promise<string | null> {
+  private async relocate(
+    path: string,
+    target: (from: string) => string | null,
+    label: (from: string) => string,
+  ): Promise<string | null> {
     if (this.disposed) return null;
     const done = await this.exclusive(async () => {
       if (this.disposed) return null;
@@ -1153,7 +1174,13 @@ export class Notebook {
     });
     if (!done) return null;
     const { from, to, movedFiles } = done;
-    if (from !== to) await this.relinkPictures(from, to, movedFiles);
+    if (from === to) return to;
+    this.history.record({
+      label: label(from),
+      undo: async () => (await this.relocate(to, () => from, label)) !== null,
+      redo: async () => (await this.relocate(from, () => to, label)) !== null,
+    });
+    await this.relinkPictures(from, to, movedFiles);
     return to;
   }
 
@@ -1199,6 +1226,23 @@ export class Notebook {
     dir: string,
     intoName?: string,
   ): Promise<{ into: string; renamed: string[] } | null> {
+    const done = await this.mergeNow(path, dir, intoName);
+    if (!done) return null;
+    const { from, into } = done;
+    let moves = done.moves;
+    this.history.record({
+      label: `the merge of “${baseName(from)}”`,
+      undo: () => this.unmerge(from, moves),
+      redo: async () => {
+        const again = await this.mergeNow(from, parentOf(into), baseName(into));
+        if (again) moves = again.moves;
+        return !!again;
+      },
+    });
+    return { into, renamed: done.renamed };
+  }
+
+  private async mergeNow(path: string, dir: string, intoName?: string): Promise<MergeDone | null> {
     if (this.disposed) return null;
     const done = await this.exclusive(async () => {
       if (this.disposed) return null;
@@ -1210,7 +1254,7 @@ export class Notebook {
         return null;
       }
       if (from === into || isWithin(into, from) || isWithin(from, into)) return null;
-      const moves: { from: string; to: string; files: string[] }[] = [];
+      const moves: MergeMove[] = [];
       const renamed: string[] = [];
       const walk = async (src: string, dst: string): Promise<boolean> => {
         const have = new Map((await this.store.list(dst)).map((e) => [e.name.toLowerCase(), e]));
@@ -1243,11 +1287,39 @@ export class Notebook {
       }
       // Before the lock goes, so the next move finds the merged paths in the tree.
       await this.reloadTree();
-      return { into, renamed, moves };
+      return { from, into, renamed, moves };
     });
     if (!done) return null;
     for (const m of done.moves) await this.relinkPictures(m.from, m.to, m.files);
-    return { into: done.into, renamed: done.renamed };
+    return done;
+  }
+
+  /** Take a merge back (Undo): each moved item goes back where it was, the merged folder made again. */
+  private async unmerge(from: string, moves: readonly MergeMove[]): Promise<boolean> {
+    const done = await this.exclusive(async () => {
+      const back: MergeMove[] = [];
+      if (this.disposed) return { back, ok: false };
+      let ok = true;
+      try {
+        await this.store.mkdir(from);
+        for (const m of [...moves].reverse()) {
+          await this.store.mkdir(parentOf(m.from));
+          const files = await this.moveNow(m.to, m.from);
+          if (!files) {
+            ok = false;
+            break;
+          }
+          back.push({ from: m.to, to: m.from, files });
+        }
+      } catch (e) {
+        this.report(e);
+        ok = false;
+      }
+      await this.reloadTree();
+      return { back, ok };
+    });
+    for (const m of done.back) await this.relinkPictures(m.from, m.to, m.files);
+    return done.ok;
   }
 
   /** Paths the notebook keeps (recent, pinned, the Library's folder, open folders, the selection) follow a move. */
@@ -1368,7 +1440,7 @@ export class Notebook {
     const result = await this.deleteEntry(path);
     if (result === false) return false;
     next();
-    if (result) this.trash.offerUndo([result], `Moved “${baseName(path)}” to the notebook’s Trash.`);
+    this.deleted([result], `“${baseName(path)}”`);
     return true;
   }
 
@@ -1392,11 +1464,10 @@ export class Notebook {
     if (top.length === 1) return this.remove(top[0]!);
     const next = this.selectionAfter(top);
     const results = await this.deleteEntries(top);
-    const items = results.filter((r): r is TrashItem => !!r);
-    const ok = !results.includes(false);
+    const gone = results.filter((r): r is Gone => !!r);
     next();
-    if (items.length > 0) this.trash.offerUndo(items, `Moved ${items.length} items to the notebook’s Trash.`);
-    return ok;
+    this.deleted(gone, gone.length === 1 ? `“${baseName(gone[0]!.path)}”` : `${gone.length} items`);
+    return !results.includes(false);
   }
 
   /**
@@ -1415,9 +1486,9 @@ export class Notebook {
 
   /**
    * Delete `path` (to the notebook's Trash or the system's) and reconcile tabs, lists and the tree. False when
-   * it failed; the trash item when it went to the notebook's Trash; null otherwise.
+   * it failed, else what Undo needs to bring it back.
    */
-  private async deleteEntry(path: string): Promise<TrashItem | null | false> {
+  private async deleteEntry(path: string): Promise<Gone | false> {
     return (await this.deleteEntries([path]))[0] ?? false;
   }
 
@@ -1426,8 +1497,10 @@ export class Notebook {
    * The tree is read again once at the end, and the pictures they alone linked to are offered once, so
    * deleting many items costs one reload, not one each.
    */
-  private async deleteEntries(paths: readonly string[]): Promise<(TrashItem | null | false)[]> {
-    const results: (TrashItem | null | false)[] = paths.map(() => false);
+  private async deleteEntries(paths: readonly string[]): Promise<(Gone | false)[]> {
+    const results: (Gone | false)[] = paths.map(() => false);
+    // What one delete may keep in memory for Undo on the desktop.
+    const budget = { left: COPY_LIMIT };
     if (this.disposed) return results;
     const gone: string[] = [];
     const linked = new Set<string>();
@@ -1438,7 +1511,7 @@ export class Notebook {
         for (const [i, path] of paths.entries()) {
           if (this.disposed) return;
           const at = this.follow(path);
-          const taken = await this.takeEntry(at, linked);
+          const taken = await this.takeEntry(at, linked, budget);
           if (taken === false) return;
           results[i] = taken;
           gone.push(at);
@@ -1457,7 +1530,7 @@ export class Notebook {
    * Move `at` to the Trash and drop it from tabs, lists and the selection; the tree is left for the caller to
    * read again. `linked` gets the pictures its notes linked to. False when it failed.
    */
-  private async takeEntry(at: string, linked: Set<string>): Promise<TrashItem | null | false> {
+  private async takeEntry(at: string, linked: Set<string>, budget: { left: number }): Promise<Gone | false> {
     const node = findNode(this.tree.peek(), at);
     const notes = (!node ? [] : node.kind === 'file' ? [at] : allFiles(node).map((f) => f.path)).filter(
       (p) => fileKind(p) === 'note',
@@ -1468,9 +1541,9 @@ export class Notebook {
         if (text !== null) for (const t of imageTargets(text, p)) if (!isWithin(t, at)) linked.add(t);
       }
     }
-    let item: TrashItem | null;
+    let item: Gone;
     try {
-      item = await this.trash.take(at, node?.kind ?? 'file');
+      item = await this.trash.take(at, node?.kind ?? 'file', budget);
     } catch (e) {
       this.report(e);
       return false;
@@ -1486,6 +1559,112 @@ export class Notebook {
     }
     if (this.selected.value && isWithin(this.selected.value, at)) this.selected.value = null;
     return item;
+  }
+
+  // ----- Undo for file actions (PRD §6.1) -----
+
+  /** Undo the last file action (Redo with `redo`), and say so in the status bar. False when nothing changed. */
+  async undoFiles(redo = false): Promise<boolean> {
+    const before = this.notice.peek();
+    const done = await (redo ? this.history.redo() : this.history.undo());
+    if (!done || this.disposed) return false;
+    this.sayUndone(done.step, done.ok, redo, before);
+    return done.ok;
+  }
+
+  /** Say what Undo or Redo did, unless the step said more on the way (“Restored “a.md” as “a 2.md””). */
+  private sayUndone(step: FileStep, ok: boolean, redo: boolean, before: Notice | null): void {
+    if (this.notice.peek() !== before) return;
+    if (ok) this.notify('info', `${redo ? 'Redid' : 'Undid'} ${step.label}.`);
+    else this.notify('error', `Couldn’t ${redo ? 'redo' : 'undo'} ${step.label}: the files changed since.`);
+  }
+
+  /** Put items from the notebook's Trash back (the Trash window), as a step Undo can take back. */
+  async restoreFromTrash(items: readonly TrashItem[]): Promise<string[]> {
+    const put = await this.trash.restore(items);
+    if (put.length > 0) this.history.record(this.appeared(`the restore of ${what(put)}`, put));
+    return put;
+  }
+
+  /**
+   * Whether deleting `paths` can be undone. Always where the notebook keeps its own Trash; on the desktop only
+   * when they fit in the memory kept for it (PRD §6.1), so the shell can say so before it deletes.
+   */
+  canUndoDelete(paths: readonly string[]): boolean {
+    if (this.trash.available) return true;
+    const tree = this.tree.peek();
+    const stats = this.stats.peek();
+    let size = 0;
+    for (const p of topmostPaths(paths)) {
+      const node = findNode(tree, p);
+      if (!node) continue;
+      for (const f of node.kind === 'file' ? [node] : allFiles(node)) size += stats.get(f.path)?.size ?? 0;
+    }
+    return size <= COPY_LIMIT;
+  }
+
+  /** Say that `gone` went (`what`: “a.md” or “3 items”), recorded for Undo with Undo in the status bar. */
+  private deleted(gone: readonly Gone[], what: string): void {
+    if (gone.length === 0) return;
+    const text = `Moved ${what} to ${this.trash.available ? 'the notebook’s Trash' : 'the Trash'}.`;
+    if (!canBringBack(gone)) {
+      this.notify('info', text);
+      return;
+    }
+    const step = this.disappeared(`the deletion of ${what}`, gone);
+    this.history.record(step);
+    const run = () => {
+      const before = this.notice.peek();
+      this.history
+        .undoStep(step)
+        .then((ok) => this.sayUndone(step, ok, false, before))
+        .catch(this.report);
+    };
+    this.notice.value = { kind: 'info', text, action: { label: 'Undo', run } };
+  }
+
+  /** A step for `paths` that just appeared (a new note, an import, a restore): Undo deletes them again. */
+  private appeared(label: string, paths: readonly string[]): FileStep {
+    let now = [...paths];
+    let gone: Gone[] = [];
+    return {
+      label,
+      undo: async () => {
+        const taken = await this.takeAgain(now);
+        if (taken) gone = taken;
+        return !!taken;
+      },
+      redo: async () => {
+        now = await this.trash.bringBack(gone);
+        return now.length === gone.length;
+      },
+    };
+  }
+
+  /** A step for `first`, just deleted: Undo brings them back, Redo deletes them again. */
+  private disappeared(label: string, first: readonly Gone[]): FileStep {
+    let gone = [...first];
+    let now: string[] = [];
+    return {
+      label,
+      undo: async () => {
+        now = await this.trash.bringBack(gone);
+        if (now.length > 0 && !this.disposed) this.selected.value = now[0]!;
+        return now.length === gone.length;
+      },
+      redo: async () => {
+        const taken = await this.takeAgain(now);
+        if (taken) gone = taken;
+        return !!taken;
+      },
+    };
+  }
+
+  /** Delete `paths` again for Undo or Redo. Null when one failed or can't be brought back after. */
+  private async takeAgain(paths: readonly string[]): Promise<Gone[] | null> {
+    const results = await this.deleteEntries(paths);
+    const gone = results.filter((r): r is Gone => !!r);
+    return results.includes(false) || !canBringBack(gone) ? null : gone;
   }
 
   private async openElsewhere(path: string): Promise<void> {
@@ -1657,3 +1836,22 @@ function sameListing(checked: FileStat & { readonly path: string }, path: string
 }
 
 /** Does `text` contain `query`, ignoring case, as `search` matches it? */
+
+/** One item a merge moved: `files` are the files it took, at their old paths. */
+interface MergeMove {
+  readonly from: string;
+  readonly to: string;
+  readonly files: readonly string[];
+}
+
+interface MergeDone {
+  readonly from: string;
+  readonly into: string;
+  readonly renamed: string[];
+  readonly moves: readonly MergeMove[];
+}
+
+/** Paths in a status line: “a.md”, or “3 items”. */
+function what(paths: readonly string[]): string {
+  return paths.length === 1 ? `“${baseName(paths[0]!)}”` : `${paths.length} items`;
+}

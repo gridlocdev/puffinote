@@ -29,7 +29,7 @@ The **Layout** setting picks one of two layouts:
 
 ## Keeping up with the folder
 
-Notes save a second after you stop typing, and every save is atomic. Changes made by other apps show up, and a note you are editing is never overwritten without asking. Closing, switching notebooks and quitting all ask first when there are unsaved changes.
+Notes save a second after you stop typing, and every save is atomic. Changes made by other apps show up, and a note you are editing is never overwritten without asking. With the file tree in front, `⌘Z` takes back the last rename, move, new note, delete or import, and `⇧⌘Z` does it again; a deleted file comes back from the Trash. Closing, switching notebooks and quitting all ask first when there are unsaved changes.
 
 ## Settings per notebook
 

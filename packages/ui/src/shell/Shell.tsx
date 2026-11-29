@@ -187,11 +187,11 @@ function Overlays({ model, prefs }: { readonly model: ShellModel; readonly prefs
     case 'moveTo':
       return nb ? (
         <MoveToPopup
-          name={baseName(o.path)}
-          folders={model.moveTargets(o.path)}
+          subject={o.paths.length === 1 ? `“${baseName(o.paths[0]!)}”` : `${o.paths.length} items`}
+          folders={model.moveTargets(o.paths)}
           notebookName={nb.name}
           onMove={(dir) => {
-            model.moveTo(o.path, dir).catch(nb.report);
+            model.moveAllTo(o.paths, dir).catch(nb.report);
           }}
           onClose={close}
         />

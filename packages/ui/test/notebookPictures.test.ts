@@ -20,14 +20,12 @@ async function setup(files: Record<string, string | Uint8Array>) {
     closed: () => false,
     exclusive: (fn) => fn(),
     restored: async () => {},
-    offer: (text, label, run) => (notice.value = { kind: 'info', text, action: { label, run } }),
     notify: (kind, text) => (notice.value = { kind, text }),
     report: (e) => (notice.value = { kind: 'error', text: String(e) }),
   });
   const pictures = new NotebookPictures({
     store,
     notice,
-    trash,
     settings: () => defaultSettings,
     tree: () => tree,
     closed: () => false,
@@ -35,9 +33,16 @@ async function setup(files: Record<string, string | Uint8Array>) {
     reloadTree,
     deleteEntry: async (path) => {
       deleted.push(path);
-      const item = await trash.take(path, 'file');
+      const gone = await trash.take(path, 'file', { left: Infinity });
       await reloadTree();
-      return item;
+      return gone;
+    },
+    deleted: (gone, what) => {
+      notice.value = {
+        kind: 'info',
+        text: `Moved ${what} to the notebook’s Trash.`,
+        action: { label: 'Undo', run: () => void trash.bringBack(gone) },
+      };
     },
     notify: (kind, text) => (notice.value = { kind, text }),
     report: (e) => (notice.value = { kind: 'error', text: String(e) }),
