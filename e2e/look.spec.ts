@@ -151,6 +151,8 @@ test.describe('Two layouts', () => {
     // ⇧⌘[ / ⇧⌘] step through the tabs.
     await page.keyboard.press('ControlOrMeta+Shift+BracketLeft');
     await expect(page.getByRole('tab', { name: /Welcome/, selected: true })).toBeVisible();
+    // The keyboard goes to the note shown, as a click on its tab does.
+    await expect(editor(page)).toBeFocused();
     await page.keyboard.press('ControlOrMeta+Shift+BracketRight');
     await expect(page.getByRole('tab', { name: /Empty/, selected: true })).toBeVisible();
     // ⌘F opens Find in the note with the caret in its box; Esc goes back to the note.

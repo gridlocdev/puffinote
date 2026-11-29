@@ -91,6 +91,12 @@ export async function openNote(page: Page, name: string): Promise<void> {
   await page.keyboard.type(name);
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
+  // The note reads in the background, so the note in front may still be the last one: wait for its tab.
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const tabs = page.getByRole('tablist', { name: 'Open notes' });
+  if (await tabs.count()) {
+    await expect(tabs.getByRole('tab', { name: new RegExp(escaped, 'i'), selected: true })).toBeVisible();
+  }
   await expect(editor(page)).toBeFocused();
 }
 
