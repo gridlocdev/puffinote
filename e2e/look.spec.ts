@@ -24,6 +24,33 @@ test.describe('Two layouts', () => {
     await expect(page).toHaveScreenshot('library-dark.png');
   });
 
+  test("selects show the app's chevron with room for it, and checkboxes take the accent, in light and dark", async ({
+    page,
+  }) => {
+    const settings = await openSettings(page);
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      const select = await settings.getByRole('combobox', { name: 'Layout' }).evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return {
+          appearance: cs.appearance,
+          padRight: parseFloat(cs.paddingRight),
+          chevron: cs.backgroundImage,
+        };
+      });
+      expect(select.appearance).toBe('none');
+      expect(select.chevron).toContain('svg');
+      // The chevron is 14px wide, 10px in from the right edge; the text stops before it.
+      expect(select.padRight).toBeGreaterThan(24);
+      const accent = await settings
+        .getByRole('checkbox')
+        .first()
+        .evaluate((el) => getComputedStyle(el).accentColor);
+      expect(accent).not.toBe('auto');
+      expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe(scheme);
+    }
+  });
+
   test('⇧⌘T brings back the tab closed last, in its place', async ({ page }) => {
     await openNote(page, 'welcome');
     await openNote(page, 'empty');
