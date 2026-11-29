@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
-import { Dialog } from './Dialog.tsx';
+import { formatShortcut } from '../commands/shortcut.ts';
+import { Dialog, SUBMIT_SHORTCUT } from './Dialog.tsx';
 import type { ShellModel } from './shellModel.ts';
 import { shortcutGroups } from './shortcutList.ts';
 
@@ -17,6 +18,9 @@ export function ShortcutsDialog(props: { readonly model: ShellModel; readonly on
   const [query, setQuery] = useState('');
   const { listening, found } = model.keyLookup.value;
   const groups = shortcutGroups(catalog, query);
+  const q = query.trim().toLowerCase();
+  const inDialogs =
+    !q || `dialogs ${DIALOG_SUBMIT} ${formatShortcut(SUBMIT_SHORTCUT)}`.toLowerCase().includes(q);
   return (
     <Dialog
       title="Keyboard Shortcuts"
@@ -69,8 +73,22 @@ export function ShortcutsDialog(props: { readonly model: ShellModel; readonly on
             </ul>
           </section>
         ))}
-        {groups.length === 0 && <p class="pn-shortcuts-none">No shortcut matches.</p>}
+        {inDialogs && (
+          <section>
+            <h3>Dialogs</h3>
+            <ul>
+              <li>
+                <span class="pn-shortcuts-title">{DIALOG_SUBMIT}</span>
+                <kbd>{formatShortcut(SUBMIT_SHORTCUT)}</kbd>
+              </li>
+            </ul>
+          </section>
+        )}
+        {groups.length === 0 && !inDialogs && <p class="pn-shortcuts-none">No shortcut matches.</p>}
       </div>
     </Dialog>
   );
 }
+
+/** Not a command: the key every dialog takes for its default button. */
+const DIALOG_SUBMIT = 'Press the default button (Save, Done, Rename…)';

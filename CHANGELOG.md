@@ -8,6 +8,7 @@
 
 ### Improvements
 
+- In any dialog, `⌘↵` (`Ctrl+Enter` off macOS) presses its default button, such as Rename or Done, from whichever field or menu has the keyboard. Keyboard Shortcuts lists it under Dialogs.
 - Keyboard focus is always drawn in the app's own accent ring, in light and dark, never the browser's blue outline. The Outline and Recent panels are one Tab stop each; the arrow keys, Home and End move within them.
 - With the system's reduced motion setting on, nothing animates: the caret stops blinking, and menus open at once with the keyboard in them.
 - `just install-desktop` asks before quitting a running Puffinote, then installs the new version and opens it again.

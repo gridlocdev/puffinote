@@ -1,6 +1,6 @@
 // Every test sits in a test.describe named after its docs/features.md heading, so the feature map test finds it.
 import type { Page } from '@playwright/test';
-import { editor, expect, openApp, openNote, runCommand, test } from './fixtures.ts';
+import { editor, expect, openApp, openNote, openSettings, runCommand, test } from './fixtures.ts';
 
 /** How the focused element shows it has the keyboard, or why it doesn't. */
 async function focusCue(page: Page): Promise<{ readonly what: string; readonly cue: string } | null> {
@@ -97,6 +97,29 @@ test.describe('Two layouts', () => {
     await page.keyboard.press('Home');
     await expect(items.first()).toBeFocused();
     await expect(items.first()).toHaveAttribute('tabindex', '0');
+  });
+
+  test("⌘↵ presses a dialog's default button from any control, and does nothing while it is dimmed", async ({
+    page,
+  }) => {
+    await openNote(page, 'welcome');
+    await runCommand(page, 'Rename…');
+    const rename = page.getByRole('dialog', { name: 'Rename' });
+    await rename.getByRole('textbox').fill('');
+    await expect(rename.getByRole('button', { name: 'Rename' })).toBeDisabled();
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(rename).toBeVisible();
+    await rename.getByRole('textbox').fill('Hello');
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(rename).toHaveCount(0);
+    await expect(
+      page.getByRole('tree', { name: 'Files' }).getByRole('treeitem', { name: 'Hello.md' }),
+    ).toBeVisible();
+
+    const settings = await openSettings(page);
+    await settings.getByRole('combobox', { name: 'Layout' }).focus();
+    await page.keyboard.press('ControlOrMeta+Enter');
+    await expect(settings).toHaveCount(0);
   });
 
   test('closing a dialog gives the keyboard back to the item that had it', async ({ page }) => {

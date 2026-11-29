@@ -1,9 +1,14 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { isComposingKey, matches, parseShortcut } from '../commands/shortcut.ts';
+
+/** ⌘↵ (Ctrl+Enter off macOS) presses a dialog's default button from any control in it (PRD §13). */
+export const SUBMIT_SHORTCUT = parseShortcut('Mod+Enter');
 
 /**
  * A modal dialog: Escape and the backdrop close it; focus moves in, Tab and Shift+Tab cycle through its controls
- * without leaving it, and focus goes back where it was on close.
+ * without leaving it, and focus goes back where it was on close. ⌘↵ presses the default (submit) button from any
+ * control, as a click would: nothing happens while that button is disabled.
  */
 export function Dialog(props: {
   readonly title?: string;
@@ -58,7 +63,12 @@ export function Dialog(props: {
           ref={ref}
           class="pn-dialog-form"
           onKeyDown={(e) => {
-            if (e.key === 'Escape') {
+            if (matches(SUBMIT_SHORTCUT, e) && !isComposingKey(e)) {
+              e.preventDefault();
+              e.stopPropagation();
+              const button = ref.current?.querySelector<HTMLButtonElement>('button[type=submit]');
+              if (button && !button.disabled) ref.current?.requestSubmit(button);
+            } else if (e.key === 'Escape') {
               e.preventDefault();
               e.stopPropagation();
               props.onClose();
