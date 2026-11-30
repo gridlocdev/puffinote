@@ -6,7 +6,7 @@ Puffinote is a notes app for a folder of Markdown files. A notebook is a folder,
 
 ## Formatting as you type
 
-Headings, emphasis, lists, quotes, tables and pictures show formatted. The Markdown markers stay hidden until the caret reaches them. Switch to **Formatted** to see every marker, or **Raw** for the plain source; **Rich** goes back to the live preview. The view switcher is at the right of the status bar.
+Headings, emphasis, lists, quotes, tables and pictures show formatted. The Markdown markers stay hidden until the caret reaches them. Switch to **Formatted** to see every marker, or **Raw** for the plain source; **Rich** goes back to the live preview. The view switcher is at the right of the status bar, and on a phone in the **⋯** Note Actions menu.
 
 ## Tasks with three states
 
@@ -31,10 +31,14 @@ The **Layout** setting picks one of two layouts:
 
 Notes save a second after you stop typing, and every save is atomic. Changes made by other apps show up, and a note you are editing is never overwritten without asking. With the file tree in front, `⌘Z` takes back the last rename, move, new note, delete or import, and `⇧⌘Z` does it again; a deleted file comes back from the Trash. Closing, switching notebooks and quitting all ask first when there are unsaved changes.
 
+## On a phone
+
+On a phone, or in the iPhone app, the rail is a bar along the bottom and the panel a drawer over the note. Opening a note puts the drawer away, and a tap beside it or Back does too. The **⋯** button at the end of the tabs holds the note's actions, as Notes on iPhone does: Find in Note, the view, Pin, Rename, Move and Delete. The status bar keeps out of the way and only shows notices. Hold a finger on a tab, a file or a picture for its menu, and Back closes menus and dialogs. The **⋯** button on the bar opens the command menu.
+
 ## Settings per notebook
 
 Puffinote stores each notebook's settings in a `.puffinote` folder inside the notebook, so they travel with the folder.
 
 ## Desktop, browser and NAS
 
-The same app runs in all three. The desktop app opens any folder on disk and watches it for changes. It can also be your default app for Markdown files: a file opened from Finder, Explorer or `puffinote Note.md` gets a window that edits just that file. In a browser it keeps notes in the browser's private storage; try it at [gridloc.dev/apps/puffinote](https://gridloc.dev/apps/puffinote/). On a NAS, a small server shows the folders you choose to any browser on your network. See [Getting started](getting-started.md) for each one.
+The same app runs in all three, and on iPhone and iPad. The desktop app opens any folder on disk and watches it for changes. It can also be your default app for Markdown files: a file opened from Finder, Explorer or `puffinote Note.md` gets a window that edits just that file. In a browser it keeps notes in the browser's private storage; try it at [gridloc.dev/apps/puffinote](https://gridloc.dev/apps/puffinote/). On a NAS, a small server shows the folders you choose to any browser on your network. The iOS app opens any folder you pick in the Files picker, on your iPhone, in iCloud Drive or another provider. See [Getting started](getting-started.md) for each one.

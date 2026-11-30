@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### What's new
+
+- **Puffinote for iPhone and iPad.** Open any folder from the Files picker, on your iPhone, in iCloud Drive or another provider, and Puffinote keeps it in Recent Notebooks. Saves are atomic and conflicts are caught as on the desktop.
+- **Phones.** The rail is a bar along the bottom and the panel a drawer over the note. The **⋯** button at the end of the tabs holds the note's actions: Find in Note, the view, Pin, Rename, Move and Delete. Hold a finger on a tab, file or picture for its menu, and Back closes menus, dialogs and the drawer.
+
+### Improvements
+
+- On a phone the status bar shows only notices, so the note gets the room. Targets are 44 px, fields don't make iOS zoom, and a tap leaves no hover style behind.
+
+### Bugs fixed
+
+- Typing fast on an iPhone no longer drops letters.
+
 ## 1.1.0
 
 ### Before you update

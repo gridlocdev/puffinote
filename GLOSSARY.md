@@ -18,11 +18,13 @@ The words Puffinote's code, docs and interface use for its own ideas. Use these 
 
 ### Hosts
 
-**Host**: Where Puffinote runs and how it reaches the notebook's files: desktop, browser or NAS. One build serves all three. _Avoid_: platform, target
+**Host**: Where Puffinote runs and how it reaches the notebook's files: desktop, browser, NAS or iOS. One build serves all four. _Avoid_: platform, target
 
 **Desktop**: The Electron app. It opens any folder on disk.
 
 **Browser notebook**: The notebook the browser keeps in its origin-private storage. A browser never opens a folder from disk. _Avoid_: web notebook, local notebook
+
+**iOS app**: Puffinote on iPhone and iPad: the web build in a Capacitor web view. It opens folders picked in the Files picker. _Avoid_: mobile app
 
 **NAS**: The self-hosted server and the page it serves, on the folders named in `PUFFINOTE_ROOTS`. _Avoid_: server mode, self-hosted
 
@@ -46,6 +48,10 @@ The words Puffinote's code, docs and interface use for its own ideas. Use these 
 
 **Path bar**: The bar above the note in the library layout: the folders leading to it, its name, and the Outline and History buttons. _Avoid_: breadcrumbs
 
+**Drawer**: The panel on a phone: it slides over the note and goes away when a note opens, on a tap beside it, or on Back. _Avoid_: sheet (a sheet is a menu or dialog from the bottom)
+
+**Note Actions**: The **⋯** button at the end of the tab strip on a phone, and its menu of the note's actions. _Avoid_: more menu, overflow menu
+
 **Tree**: The Files panel's list of folders and files. _Avoid_: explorer, file browser
 
 ### Tabs and editing
@@ -60,7 +66,7 @@ The words Puffinote's code, docs and interface use for its own ideas. Use these 
 
 **Pinned note**: A note listed under Pinned in the library. Pinning a note and pinning a tab are separate.
 
-**View**: How the editor draws a note: Rich view, Formatted view or Raw text, switched from the status bar. _Avoid_: mode, preview
+**View**: How the editor draws a note: Rich view, Formatted view or Raw text, switched from the status bar (on a phone, from Note Actions). _Avoid_: mode, preview
 
 **Rich view**: The default view: formatting shows and the Markdown markers stay hidden until the caret reaches them. `live` in code. _Avoid_: live preview, WYSIWYG
 

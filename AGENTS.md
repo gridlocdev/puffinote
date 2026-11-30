@@ -23,6 +23,7 @@ A TypeScript notes app for folders of Markdown files. One UI runs in the browser
 | `apps/web` | The Vite entry point. One static build serves the browser, the NAS server and the desktop app. |
 | `apps/server` | The NAS server (`node:http`): serves the client and `/api` for the configured roots. No framework. |
 | `apps/desktop` | The Electron shell: main process, sandboxed preload bridge, native menu, folder watcher. |
+| `apps/ios` | The iOS app (Capacitor): the web build in a web view, a `puffinoteNative` bridge, and a Swift plugin for folders picked in Files. Never commit an Apple team ID; it goes in the gitignored `apps/ios/ios/signing.local.xcconfig`. |
 | `apps/cli` | The `puffinote` CLI: notebook and note commands, run from source. |
 
 ## Golden rules

@@ -27,6 +27,7 @@ Puffinote is one TypeScript code base with three hosts and a CLI. The browser, t
  apps/web      Vite entry; one static build with relative URLs (base './') for every host
  apps/server   node:http: the static client + /api/{info,roots,list,file,mkdir,move}
  apps/desktop  Electron main + sandboxed preload; loads the apps/web build via app://puffinote/
+ apps/ios      Capacitor: the apps/web build in a web view, with a puffinoteNative bridge over a Swift files plugin
  apps/cli      `puffinote`: reads notebooks and notes with the same engine; runs from source
 ```
 
@@ -63,7 +64,7 @@ Puffinote is one TypeScript code base with three hosts and a CLI. The browser, t
   - The editing keys decide on `EditorState` (`deleteBackward`, `deleteForward`, `enter`, `indent`), so they are tested without a DOM. The component passes in only what the layout knows, such as where ⌘⌫ stops on a wrapped row.
   - `motion.ts` holds the caret's moves. `caretMotion` decides ← and → by character, word, row and line, and reads the drawn note through a `CaretLayout` port (row edges, concealed markers, caret stops), which the editor answers from the DOM and tests answer from a model.
   - `MarkdownEditor` renders each line as DOM from its tokens (`lineRender.ts`), with concealed markers collapsed and decorations (bullets, checkboxes, quote bars, pictures) drawn in their place. `buildRows` (`rows.ts`) decides the rows first: one per line, or one widget for a table the selection doesn't touch, each with its block and list depth.
-  - A hidden `<textarea>` at the caret takes keyboard, IME and clipboard input.
+  - A hidden `<textarea>` at the caret takes keyboard, IME and clipboard input. `hiddenInput.ts` decides what it holds: the letter before the caret, or, while typing goes on, what was typed (`keepsInput`), since iOS drops keys that arrive while the page writes the focused input.
   - `geometry.ts` maps offsets to positions and back, from the DOM the surface rendered. Clicks, arrows, selection painting and the caret all go through it.
   - `reveal.ts` decides, per line, which markers show for the current selection.
   - `commands.ts` holds the editing behaviour (Enter, Tab, pairing, line moves), and `editorCommands.ts` turns it into catalog commands.
@@ -121,7 +122,7 @@ stateDiagram-v2
   restoring --> closed : close
 ```
 
-- **Shell (`shell/`).** `ShellModel` holds the overlays (dialogs, ⌘K, ⌘O) and the shell commands. `NotebookSession` (`notebookSession.ts`, `model.session`) holds the open notebook and the switch to another: it closes the old one, resets the view state that belongs to one notebook, and drops an open that a later one overtook. `LayoutPolicy` (`layoutPolicy.ts`) decides the layout's rules apart from drawing: which layout is up, whether the tab strip shows, and the Library layout's one note at a time. `Shell` and its components draw it.
+- **Shell (`shell/`).** `ShellModel` holds the overlays (dialogs, ⌘K, ⌘O) and the shell commands. `NotebookSession` (`notebookSession.ts`, `model.session`) holds the open notebook and the switch to another: it closes the old one, resets the view state that belongs to one notebook, and drops an open that a later one overtook. `LayoutPolicy` (`layoutPolicy.ts`) decides the layout's rules apart from drawing: which layout is up, whether the tab strip shows, and the Library layout's one note at a time. `Shell` and its components draw it. `touch.ts` holds the phone width signal, the long press that opens a context menu, and the frame the on-screen keyboard leaves; `backStack.ts` keeps one history entry per open layer so Back closes it (PRD §6.5).
 - **Stores (`platform/`).** `NotebookStore` is the only way the UI reaches files. Paths are notebook-relative and `/`-separated. Each store has its own version token for conflict detection: the mtime, size and inode (native), an mtime (browser), an ETag (NAS) or a counter (memory). A write with a stale version fails with a `ConflictError`.
 
 ## Node files (`packages/node-files`)
@@ -170,6 +171,14 @@ The desktop app, the NAS server and the CLI handle notebook files on disk with o
 - **Menu and window.** The native menu is built from the renderer's catalog. The close guard asks the renderer about unsaved tabs; if it doesn't answer within 3 s, the user may force the close. If the page crashes while the window stays open, a dialog says so and Reload loads it again (`recovery.ts`); a headless run reloads without asking.
 - **Build.** Vite bundles the main process into `out/main.js`, `@puffinote/node-files` included, so the packaged app needs no `node_modules`. tsc compiles the sandboxed preload on its own (`tsconfig.build.json`).
 - **`PUFFINOTE_HEADLESS=1`** renders offscreen with no window or Dock icon, for automated checks.
+
+## iOS (`apps/ios`)
+
+- **Shape.** Capacitor wraps the `apps/web` build. `scripts/assemble.mjs` copies it into `www/` and puts the bridge script (`src/main.ts`, built by Vite) ahead of the client's module script, so `window.puffinoteNative` exists before Puffinote starts. `just build-ios` builds and runs `cap sync ios`. The Xcode project uses Swift Package Manager; there are no CocoaPods.
+- **Bridge.** `documents.ts` is the data half of the bridge, written against the small `Files` port in `files.ts`, so it is tested against the store contract over an in-memory fake (`test/memoryFiles.ts`). It keeps the desktop's version and conflict rules, runs one call at a time, and maps each folder's key (its path when picked) to where it is now.
+- **Files plugin.** `PuffinoteFilesPlugin.swift` shows the folder picker, keeps each folder as a security-scoped bookmark in the app's own storage, and does every file call inside a granted folder under `NSFileCoordinator`: listing, reading, atomic writes (a temporary file, then a rename), moves and deletes. A `NSFilePresenter` on the open notebook reports outside changes.
+- **Lifecycle.** The app going to the background is the bridge's close request: the page saves what auto-save would and writes recovery copies without asking. Coming back re-reads the tree.
+- **Signing.** `debug.xcconfig` and `release.xcconfig` include an optional `signing.local.xcconfig`, which is gitignored and holds the developer's own `DEVELOPMENT_TEAM`. `test/project.test.ts` fails if a team ID, signing identity or provisioning profile gets into the project.
 
 ## CLI (`apps/cli`)
 

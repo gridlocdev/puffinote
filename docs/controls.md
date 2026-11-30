@@ -32,3 +32,5 @@ In any dialog, `⌘↵` (`Ctrl+Enter` off macOS) presses its default button (Ren
 In the picture preview, pinch or `⌘`-scroll zooms, scrolling or dragging pans, `0` fits the picture to the window, `1` shows it at actual size, and `Esc` closes it. `⌘K` lists every other command with its shortcut.
 
 In the note, `Home` and `End` (and `⌘←` / `⌘→` on macOS) go to the start and end of the row the caret is on, so a long wrapped line takes one row at a time. `Shift` with any of these, or with `PageUp` / `PageDown`, selects as it moves. On macOS the Emacs keys work as in other Mac apps: `⌃A` / `⌃E` to the start and end of the line, `⌃F` / `⌃B` / `⌃N` / `⌃P` by character and row, `⌃D` / `⌃H` delete forward and back, and `⌃K` deletes to the end of the line. `Tab` indents in the note; press `Esc` first to move the focus out of it with `Tab` or `Shift+Tab`.
+
+On a phone, hold a finger on a tab, a file, a search result or a picture for its menu, which a right-click opens elsewhere. The **⋯** button at the end of the tabs opens Note Actions, and the **⋯** on the bottom bar opens the command menu. Back closes the menu, dialog or drawer on top.
