@@ -50,6 +50,10 @@ The words Puffinote's code, docs and interface use for its own ideas. Use these 
 
 **Drawer**: The panel on a phone: it slides over the note and goes away when a note opens, on a tap beside it, or on Back. _Avoid_: sheet (a sheet is a menu or dialog from the bottom)
 
+**Format sheet**: The panel of formatting buttons that **Aa** shows in the on-screen keyboard's place on a touch screen. _Avoid_: format menu, toolbar
+
+**Keyboard bar**: The row of buttons over the on-screen keyboard while a note is being typed on a touch screen: Aa, Checklist, Table, Picture, and ✓ to put the keyboard away. _Avoid_: accessory bar, toolbar
+
 **Note Actions**: The **⋯** button at the end of the tab strip on a phone, and its menu of the note's actions. _Avoid_: more menu, overflow menu
 
 **Tree**: The Files panel's list of folders and files. _Avoid_: explorer, file browser
