@@ -14,6 +14,9 @@ export { SingleFileStore } from './singleFileStore.ts';
 export { BrowserStore, persistStorage, privateFolder } from './browserStore.ts';
 export { AuthError, NasClient, type NasInfo, NasStore, type NasRoot } from './nasStore.ts';
 export {
+  CONFLICT_CHANGED,
+  CONFLICT_EXISTS,
+  NOT_FOUND,
   nativeBridge,
   type NativeEntry,
   type NativeMenuItem,

@@ -152,6 +152,19 @@ install-cli:
     ln -s "$source" "$target"
     echo "Linked $target -> $source"
 
+# Build the iOS app's web content and copy it into the Xcode project (apps/ios/ios).
+[group('build')]
+[macos]
+build-ios: build-web
+    pnpm --filter @puffinote/ios build
+    cd apps/ios && pnpm exec cap sync ios
+
+# Build, then open the Xcode project: pick your iPhone or a simulator and press Run.
+[group('build')]
+[macos]
+open-ios: build-ios
+    cd apps/ios && pnpm exec cap open ios
+
 # Render the app icon (apps/desktop/assets/icon.svg) into apps/desktop/build. Needs Inkscape; commit the results.
 [group('build')]
 icons:
@@ -276,7 +289,7 @@ setup:
 # Remove build output.
 [group('housekeeping')]
 clean:
-    rm -rf packages/*/dist apps/web/dist apps/desktop/out "{{ release }}" apps/desktop/node_modules/.cache/puffinote-dev
+    rm -rf packages/*/dist apps/web/dist apps/ios/dist apps/ios/www apps/desktop/out "{{ release }}" apps/desktop/node_modules/.cache/puffinote-dev
     rm -rf .e2e-data .e2e-results .e2e-report .e2e-soak .types-e2e
     find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
 

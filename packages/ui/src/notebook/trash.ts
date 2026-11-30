@@ -3,7 +3,7 @@ import { baseName, extOf, joinPath, parentOf } from '../platform/paths.ts';
 import { stateDir } from './tree.ts';
 
 /**
- * The notebook's own Trash (PRD §6.1), for the stores with no system Trash (the browser and the NAS). A deleted
+ * The notebook's own Trash (PRD §6.1), for the stores with no system Trash (the browser, the NAS and iOS). A deleted
  * file or folder moves to `.puffinote/trash/<id>/<its path>`, and `.puffinote/trash/<id>.json` says where it
  * was and when it went. `.puffinote` is never listed, so the tree, search and Find Unused Pictures don't see
  * it. Empty Trash is the only permanent delete.
@@ -19,9 +19,9 @@ export interface TrashItem {
   readonly deleted: number;
 }
 
-/** The desktop app moves to the system Trash; every other store keeps its Trash in the notebook. */
+/** The desktop app moves to the system Trash; every other store (iOS too) keeps its Trash in the notebook. */
 export function hasNotebookTrash(store: NotebookStore): boolean {
-  return store.kind !== 'native';
+  return store.capabilities.systemTrash !== true;
 }
 
 const encoder = new TextEncoder();

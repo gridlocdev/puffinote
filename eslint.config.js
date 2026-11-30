@@ -11,6 +11,8 @@ export default tseslint.config(
       '**/node_modules/**',
       '.types-e2e/**',
       '.e2e-*/**',
+      'apps/ios/ios/**',
+      'apps/ios/www/**',
     ],
   },
   js.configs.recommended,
@@ -36,7 +38,7 @@ export default tseslint.config(
   },
   {
     files: ['**/scripts/**/*.mjs'],
-    languageOptions: { globals: { console: 'readonly', process: 'readonly' } },
+    languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } },
   },
   {
     // The engine packages must stay portable: browser, worker, Node, Electron renderer.

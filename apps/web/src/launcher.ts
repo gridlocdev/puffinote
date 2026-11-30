@@ -337,8 +337,13 @@ export class Launcher {
    * its print dialog, where Save as PDF is one choice.
    */
   private async print(html: string, name: string): Promise<void> {
-    if (this.native) await this.native.savePdf(html, name);
+    if (this.native?.savePdf) await this.native.savePdf(html, name);
     else await printHtml(html);
+  }
+
+  /** Whether this page can print or save a PDF: not in the iOS app, whose bridge has no `savePdf`. */
+  private get canPrint(): boolean {
+    return !this.native || !!this.native.savePdf;
   }
 
   /**
@@ -356,7 +361,7 @@ export class Launcher {
       const nb = await Notebook.open(store, {
         prefs: this.prefs,
         download,
-        print: (html, name) => this.print(html, name),
+        ...(this.canPrint ? { print: (html: string, name: string) => this.print(html, name) } : {}),
         confirmOpenExternal: (name) => this.model.confirmOpenExternal(name),
         recovery: webRecovery(how.recovery),
       });

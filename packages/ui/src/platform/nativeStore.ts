@@ -54,15 +54,22 @@ export interface PuffinoteNative {
   ): Promise<string>;
   mkdir(path: string): Promise<void>;
   move(from: string, to: string): Promise<void>;
-  /** Moves to the OS trash. */
+  /**
+   * Moves to the OS trash, or deletes for good where `systemTrash` is false (iOS): there the notebook keeps
+   * its own Trash, and this only empties it.
+   */
   trash(path: string): Promise<void>;
-  reveal(path: string): Promise<void>;
-  openExternal(path: string): Promise<void>;
+  /** Whether `trash` moves to an OS trash. Absent means it does (the desktop app). */
+  readonly systemTrash?: boolean;
+  /** Show the file in Finder or the file manager. Absent where there is none (iOS). */
+  reveal?(path: string): Promise<void>;
+  /** Open the file in its default app. Absent where there is none (iOS). */
+  openExternal?(path: string): Promise<void>;
   /**
    * Ask where to save a PDF (suggesting `name`), lay `html` out for print and write it there. False when the
-   * user cancels.
+   * user cancels. Absent where Puffinote can't print (iOS).
    */
-  savePdf(html: string, name: string): Promise<boolean>;
+  savePdf?(html: string, name: string): Promise<boolean>;
   /** A URL the renderer can load the file from (a custom protocol in the desktop app). */
   fileUrl(path: string): string;
   /** Watch the notebook folder; `null` stops watching. */
@@ -89,7 +96,10 @@ export function nativeBridge(): PuffinoteNative | null {
   return (globalThis as { puffinoteNative?: PuffinoteNative }).puffinoteNative ?? null;
 }
 
-/** A notebook folder on disk, through Electron's main process. Versions are the mtime, size and inode. */
+/**
+ * A notebook folder on disk, through Electron's main process or the iOS app's bridge. Versions are the mtime,
+ * size and inode.
+ */
 export class NativeStore implements NotebookStore {
   readonly kind = 'native' as const;
   readonly name: string;
@@ -97,12 +107,24 @@ export class NativeStore implements NotebookStore {
   readonly bridge: PuffinoteNative;
   /** The notebook folder's absolute path, with `/` separators. */
   readonly root: string;
+  readonly reveal?: (path: string) => Promise<void>;
+  readonly openExternal?: (path: string) => Promise<void>;
 
   constructor(bridge: PuffinoteNative, root: string) {
     this.bridge = bridge;
     // macOS and Windows disks ignore case by default; Linux ones don't.
+    // An iOS folder may be on any provider (On My iPhone, iCloud Drive, a server), so its case rule is unknown.
     const folds = bridge.platform === 'darwin' || bridge.platform === 'win32';
-    this.capabilities = { watch: true, reveal: true, openExternal: true, ignoresCase: folds };
+    this.capabilities = {
+      watch: true,
+      reveal: !!bridge.reveal,
+      openExternal: !!bridge.openExternal,
+      systemTrash: bridge.systemTrash !== false,
+      ...(bridge.platform === 'ios' ? {} : { ignoresCase: folds }),
+    };
+    const { reveal, openExternal } = bridge;
+    if (reveal) this.reveal = (path) => reveal.call(bridge, this.abs(path));
+    if (openExternal) this.openExternal = (path) => openExternal.call(bridge, this.abs(path));
     // Watch events are mapped to '/' separators before they are compared with the root, so the root is held
     // with '/' too: a Windows root kept with backslashes never matched one.
     this.root = root.replace(/\\/g, '/').replace(/\/+$/, '');
@@ -158,14 +180,6 @@ export class NativeStore implements NotebookStore {
       off();
       this.bridge.watch(null);
     };
-  }
-
-  reveal(path: string): Promise<void> {
-    return this.bridge.reveal(this.abs(path));
-  }
-
-  openExternal(path: string): Promise<void> {
-    return this.bridge.openExternal(this.abs(path));
   }
 
   /** The absolute path for the bridge, in the platform's own separators. */

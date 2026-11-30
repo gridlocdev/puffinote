@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": ".types",
+    "rootDir": ".",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node", "vite/client"]
+  },
+  "include": ["src", "test", "vite.config.ts", "capacitor.config.ts", "package.json"],
+  "references": [
+    {
+      "path": "../../packages/ui"
+    }
+  ]
+}

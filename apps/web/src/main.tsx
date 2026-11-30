@@ -31,8 +31,9 @@ const model = new ShellModel({
       : host.kind === 'nas'
         ? (): void => launcher.close()
         : undefined,
-  // The file dialog needs a click in the page; the desktop menu bar can't give it one, and Finder is there.
-  pickFiles: host.native ? undefined : pickImportFiles,
+  // The file dialog needs a click in the page; the desktop menu bar can't give it one, and Finder is there. The
+  // iOS app has no menu bar and no Finder, so it picks files in the page as a browser does.
+  pickFiles: host.native && host.native.platform !== 'ios' ? undefined : pickImportFiles,
   recentNotebooks: (): RecentNotebook[] =>
     launcher.available().map((r) => {
       const key = recentKey(r);
@@ -85,6 +86,14 @@ if (native) {
     void catalog.run(id);
   });
   native.onCloseRequested(() => {
+    // iOS doesn't ask before it suspends the app, and may end it in the background: keep the recovery copies
+    // up to date and save what auto-save would have saved, with no question to answer (PRD §3.3).
+    if (native.platform === 'ios') {
+      const nb = model.notebook.peek();
+      nb?.flushRecovery();
+      if (nb?.config.settings.peek().autoSave) nb.saveAll().catch(model.report);
+      return;
+    }
     model
       .confirmDiscardAll()
       .then((ok) => (ok ? native.confirmClose() : native.cancelClose()))

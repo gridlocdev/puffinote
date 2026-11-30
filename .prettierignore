@@ -10,3 +10,5 @@ node_modules
 .e2e-soak
 .types-e2e
 e2e/__screenshots__
+apps/ios/ios
+apps/ios/www

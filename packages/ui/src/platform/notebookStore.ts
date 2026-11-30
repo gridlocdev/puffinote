@@ -48,6 +48,11 @@ export interface StoreCapabilities {
    * because a link spells it differently.
    */
   readonly ignoresCase?: boolean;
+  /**
+   * Deleting moves to the system Trash (the desktop app). Without it the notebook keeps its own Trash, and
+   * `remove` deletes for good.
+   */
+  readonly systemTrash?: boolean;
 }
 
 export interface NotebookStore {

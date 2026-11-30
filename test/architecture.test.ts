@@ -30,6 +30,7 @@ const LAYERS: Record<string, readonly string[]> = {
   'apps/server': ['packages/node-files', 'packages/text'],
   'apps/cli': ['packages/markdown', 'packages/node-files', 'packages/text'],
   'apps/desktop': ['packages/node-files', 'packages/text'],
+  'apps/ios': ['packages/ui'],
 };
 
 /**
@@ -49,7 +50,7 @@ const ENGINE_BANNED_GLOBALS = [
 ];
 
 /** The parts that run in the page. */
-const RENDERER = ['packages/ui', 'apps/web'];
+const RENDERER = ['packages/ui', 'apps/web', 'apps/ios'];
 
 /**
  * Things the page may do only in the folders or files listed: the store adapters, the preferences and recovery

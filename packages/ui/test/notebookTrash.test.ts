@@ -52,7 +52,7 @@ describe('NotebookTrash', () => {
 
   it('removes straight away where the system keeps the Trash, keeping a copy for Undo', async () => {
     const store = new MemoryStore('N', { 'd/a.md': 'hi', 'd/e/b.md': 'yo' });
-    Object.defineProperty(store, 'kind', { value: 'native' });
+    Object.defineProperty(store, 'capabilities', { value: { ...store.capabilities, systemTrash: true } });
     const { trash, said, restored } = setup(store);
     expect(trash.available).toBe(false);
     const gone = await trash.take('d', 'dir', { left: Infinity });
@@ -69,7 +69,7 @@ describe('NotebookTrash', () => {
 
   it('keeps no copy past the budget, so the delete can’t be undone', async () => {
     const store = new MemoryStore('N', { 'a.md': 'hello' });
-    Object.defineProperty(store, 'kind', { value: 'native' });
+    Object.defineProperty(store, 'capabilities', { value: { ...store.capabilities, systemTrash: true } });
     const { trash } = setup(store);
     const gone = await trash.take('a.md', 'file', { left: 3 });
     expect(gone.copy).toBeNull();

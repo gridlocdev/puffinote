@@ -19,7 +19,8 @@ const text = async (store: MemoryStore, path: string) =>
 
 async function open(files: Record<string, string>, native = false) {
   const store = new MemoryStore('N', files);
-  if (native) Object.defineProperty(store, 'kind', { value: 'native' });
+  if (native)
+    Object.defineProperty(store, 'capabilities', { value: { ...store.capabilities, systemTrash: true } });
   const nb = await Notebook.open(store, { prefs: memoryPrefs({ autoSave: false }) });
   const names = () => [...(store as unknown as { files: Map<string, unknown> }).files.keys()].sort();
   return { store, nb, names };

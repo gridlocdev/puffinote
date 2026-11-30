@@ -1,0 +1,22 @@
+{
+  "name": "@puffinote/ios",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Puffinote for iPhone and iPad (Capacitor).",
+  "scripts": {
+    "build": "vite build && node scripts/assemble.mjs"
+  },
+  "dependencies": {
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.0",
+    "@capacitor/ios": "8.6.0",
+    "@puffinote/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.0",
+    "@puffinote/web": "workspace:*",
+    "vite": "8.3.5"
+  }
+}
