@@ -1,8 +1,10 @@
 import { previousBoundary, type Selection, type TextDocument } from '@puffinote/text';
 
 /**
- * What the hidden `<textarea>` holds between keystrokes (PRD §10.1). The editor reads typing from it and
- * clears it, so normally it is empty. Two things are mirrored in it:
+ * What the hidden `<textarea>` holds between keystrokes (PRD §10.1). The editor reads typing from it, and the
+ * input keeps what was typed while that is still the note's text just before the caret (`keepsInput`): on iOS,
+ * WebKit drops the keys that arrive while a write to the input is on its way to the keyboard, so typing must not
+ * write to it. When the caret or the note moves on, two things are mirrored in it instead:
  *
  * - **A selection**, selected, so the browser enables Copy and Cut. Typing replaces it like any selection.
  * - **The letter before an empty selection**, with the input's caret after it. The OS edits text by ranges
@@ -17,6 +19,22 @@ export interface InputMirror {
 }
 
 export const emptyMirror: InputMirror = { kind: 'context', text: '' };
+
+/** How much typing the input keeps before it is mirrored afresh. */
+export const MAX_KEPT = 100;
+
+/**
+ * Whether the input can keep `value` as it is instead of being mirrored afresh: the selection is empty, and
+ * `value` is the note's text just before the caret on its line. It is mirrored afresh after a `-`, so smart
+ * dashes never see two, and once it holds more than `MAX_KEPT` characters.
+ */
+export function keepsInput(value: string, doc: TextDocument, sel: Selection): boolean {
+  if (sel.anchor !== sel.caret || !value || value.length > MAX_KEPT) return false;
+  if (value.endsWith('-') || value.includes('\n')) return false;
+  const caret = Math.min(sel.caret, doc.length);
+  const lineStart = doc.getLineStart(doc.getPosition(caret).line);
+  return caret - lineStart >= value.length && doc.getText(caret - value.length, value.length) === value;
+}
 
 /** A letter, with any combining marks after it (`é` written as `e` and U+0301). */
 const letter = /^\p{L}\p{M}*$/u;

@@ -44,6 +44,7 @@ import {
   composedText,
   compositionStart,
   emptyMirror,
+  keepsInput,
   mirrorFor,
   readInput,
   type InputMirror,
@@ -327,14 +328,18 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     // Mirror a non-empty selection in the input, selected, so the browser enables Copy and Cut (Safari
     // dispatches neither for an empty textarea selection). A long selection mirrors as one space: the copy
     // handler writes the real Markdown source either way, and typing replaces the mirror like any selection.
-    // An empty selection mirrors the letter before the caret, so a press-and-hold accent can replace it
-    // (`hiddenInput.ts`).
+    // An empty selection mirrors the letter before the caret, so a press-and-hold accent can replace it.
+    // Typing that still matches the note stays as it is: writing to the input drops keys on iOS (`hiddenInput.ts`).
     if (!composing.current) {
-      const mirror = mirrorFor(doc, sel, maxMirrorLength);
+      const kept = keepsInput(input.value, doc, sel);
+      const mirror: InputMirror = kept
+        ? { kind: 'context', text: input.value }
+        : mirrorFor(doc, sel, maxMirrorLength);
       mirrorRef.current = mirror;
       if (input.value !== mirror.text) input.value = mirror.text;
-      if (mirror.kind === 'selection') input.setSelectionRange(0, mirror.text.length);
-      else input.setSelectionRange(mirror.text.length, mirror.text.length);
+      const from = mirror.kind === 'selection' ? 0 : mirror.text.length;
+      const to = mirror.text.length;
+      if (input.selectionStart !== from || input.selectionEnd !== to) input.setSelectionRange(from, to);
     }
   });
 
@@ -818,13 +823,12 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   // ----- Text input, IME and clipboard -----
 
   /**
-   * Take what the input gained since it was mirrored, and empty it; the next render mirrors again. `typed`
-   * applies text typed at the caret.
+   * Take what the input gained since it was mirrored. The input keeps it: the next render checks it against the
+   * note and mirrors afresh only if they differ. `typed` applies text typed at the caret.
    */
   function takeInput(ta: HTMLTextAreaElement, typed: (text: string) => void): void {
     const edit = readInput(mirrorRef.current, ta.value, doc, sel);
-    ta.value = '';
-    mirrorRef.current = emptyMirror;
+    mirrorRef.current = { kind: 'context', text: ta.value };
     if (!edit) return;
     goalX.current = null;
     revealCaret.current = true;
@@ -899,8 +903,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     composing.current = false;
     composed.current = null;
     ta.style.textIndent = '';
-    ta.value = '';
-    mirrorRef.current = emptyMirror;
+    mirrorRef.current = { kind: 'context', text: ta.value };
   }
 
   function onCopy(e: ClipboardEvent, cut: boolean): void {

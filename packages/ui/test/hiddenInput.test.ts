@@ -5,6 +5,8 @@ import {
   composedText,
   compositionStart,
   emptyMirror,
+  keepsInput,
+  MAX_KEPT,
   mirrorFor,
   readInput,
   type InputMirror,
@@ -13,7 +15,8 @@ import { isVideoPath } from '../src/platform/paths.ts';
 
 /**
  * The hidden textarea as the browser and the OS see it, wired as the editor wires it: after each change the
- * editor reads it (`readInput`), applies the edit, empties it, and mirrors the new selection (`mirrorFor`).
+ * editor reads it (`readInput`) and applies the edit; then it keeps the input's text if that still matches the
+ * note (`keepsInput`), or mirrors the new selection (`mirrorFor`). `writes` counts the editor's writes to it.
  */
 class Surface {
   readonly state: EditorState;
@@ -22,6 +25,7 @@ class Surface {
   selEnd = 0;
   composing = false;
   private mirror: InputMirror = emptyMirror;
+  writes = 0;
 
   constructor(text: string, caret = text.length) {
     this.state = new EditorState(text);
@@ -31,8 +35,14 @@ class Surface {
 
   /** The editor's render: mirror the selection or the letter before the caret. */
   private sync(): void {
-    this.mirror = mirrorFor(this.state.document, this.state.selection.peek(), 2000);
-    this.value = this.mirror.text;
+    const sel = this.state.selection.peek();
+    this.mirror = keepsInput(this.value, this.state.document, sel)
+      ? { kind: 'context', text: this.value }
+      : mirrorFor(this.state.document, sel, 2000);
+    if (this.value !== this.mirror.text) {
+      this.value = this.mirror.text;
+      this.writes++;
+    }
     this.selStart = this.mirror.kind === 'selection' ? 0 : this.value.length;
     this.selEnd = this.value.length;
   }
@@ -40,8 +50,7 @@ class Surface {
   /** The editor's `input` / `compositionend` handler. */
   private take(): void {
     const edit = readInput(this.mirror, this.value, this.state.document, this.state.selection.peek());
-    this.value = '';
-    this.mirror = emptyMirror;
+    this.mirror = { kind: 'context', text: this.value };
     if (edit?.kind === 'type') this.state.insert(edit.text);
     else if (edit) {
       const caret = edit.start + edit.text.length;
@@ -117,11 +126,36 @@ describe('the hidden input', () => {
     expect(s.text).toBe('Hi there');
   });
 
+  it('keeps what was typed in the input, so typing never writes to it (iOS drops keys around a write)', () => {
+    const s = new Surface('Note.', 5);
+    for (const c of ' Typed on iOS, fast') s.type(c);
+    expect(s.text).toBe('Note. Typed on iOS, fast');
+    expect(s.value).toBe(' Typed on iOS, fast');
+    expect(s.writes).toBe(0);
+  });
+
+  it('mirrors afresh after a dash, past the length limit, and when the caret moves', () => {
+    const doc = TextDocument.fromString('ab -\ncd');
+    expect(keepsInput(' -', doc, { anchor: 4, caret: 4 })).toBe(false); // smart dashes never see two
+    expect(keepsInput('ab', doc, { anchor: 2, caret: 2 })).toBe(true);
+    expect(keepsInput('ab', doc, { anchor: 1, caret: 2 })).toBe(false); // a selection
+    expect(keepsInput('ab', doc, { anchor: 3, caret: 3 })).toBe(false); // the caret moved
+    expect(keepsInput('b\ncd', doc, { anchor: 7, caret: 7 })).toBe(false); // across a line
+    const long = 'x'.repeat(MAX_KEPT + 1);
+    expect(keepsInput(long, TextDocument.fromString(long), { anchor: long.length, caret: long.length })).toBe(
+      false,
+    );
+    const s = new Surface('');
+    for (const c of 'a--b') s.type(c);
+    expect(s.text).toBe('a--b');
+    expect(s.value).toBe('b');
+  });
+
   it('replaces the held letter with the accent chosen from the press-and-hold menu (OS range insert)', () => {
     const s = new Surface('caf');
     s.type('e'); // the key goes down: an e is typed
-    expect(s.value).toBe('e'); // mirrored, so the OS can address it
-    s.replaceRange(0, 1, 'é'); // the accent menu: insertText "é" over the letter before the caret
+    expect(s.value).toBe('fe'); // kept, so the OS can address the letter before the caret
+    s.replaceRange(1, 2, 'é'); // the accent menu: insertText "é" over the letter before the caret
     expect(s.text).toBe('café');
     expect(s.state.selection.peek()).toEqual({ anchor: 4, caret: 4 });
     s.type('s');
@@ -134,7 +168,7 @@ describe('the hidden input', () => {
   it('replaces the held letter when the browser marks it as a composition first (Chrome, Firefox)', () => {
     const s = new Surface('na');
     s.type('i');
-    s.compositionStart(0, 1); // the held i becomes marked text
+    s.compositionStart(s.value.length - 1, s.value.length); // the held i becomes marked text
     s.compositionUpdate('i');
     s.compositionEnd('ï');
     expect(s.text).toBe('naï');
