@@ -93,11 +93,18 @@ export function Shell(props: {
       nb?.flushRecovery();
       nb?.persist().catch(nb.report);
     };
+    // A phone puts the app away without closing the page, and may end it there: the session is written then too,
+    // so the next start comes back to the same notes (PRD §6.5).
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') onHide();
+    };
     window.addEventListener('beforeunload', onBeforeUnload);
     window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('beforeunload', onBeforeUnload);
       window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [model]);
 

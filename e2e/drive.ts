@@ -1,11 +1,15 @@
 // Drive the app from the command line for a quick look, instead of writing a one-off browser script.
 // Starts the NAS server on a fixture, opens one headless browser, runs the steps, prints what happened.
 //
-//   just drive [--fixture basic] [--dark] <step>…
+//   just drive [--fixture basic] [--dark] [--phone] <step>…
+//
+//   --phone opens a 390 × 844 touch screen, as an iPhone shows the app.
 //
 //   cmd:<command name>   run a command from the ⌘K menu       key:<chord>     press keys (ControlOrMeta+KeyS: key codes, not letters)
 //   type:<text>          type text                           click:<text>    click the first element showing it
 //   wait:<text>          wait until the text shows           shot:<name>     screenshot to .e2e-results/drive/
+//   tap:<text or label>  tap the first element with it        size:<w>x<h>    resize the viewport
+//   hold:<text or label> long-press it with a finger
 //   aria                 print the page's accessibility tree (cheap to read, names every control)
 //   eval:<expression>    print the value of a JavaScript expression in the page
 //
@@ -24,18 +28,22 @@ const SERVER_START_MS = 15_000;
  * (a dialog taking the keyboard as it opens) lands before the next step, as it would for a person.
  */
 const STEP_PAUSE_MS = 50;
+/** How long `hold:` keeps the finger down: past the app's long press. */
+const LONG_PRESS_HOLD_MS = 700;
 
-function parseArgs(args: string[]): { fixture: string; dark: boolean; steps: string[] } {
+function parseArgs(args: string[]): { fixture: string; dark: boolean; phone: boolean; steps: string[] } {
   let fixture = 'basic';
   let dark = false;
+  let phone = false;
   const steps: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? '';
     if (arg === '--fixture') fixture = args[++i] ?? fixture;
     else if (arg === '--dark') dark = true;
+    else if (arg === '--phone') phone = true;
     else steps.push(arg);
   }
-  return { fixture, dark, steps };
+  return { fixture, dark, phone, steps };
 }
 
 async function waitForServer(): Promise<void> {
@@ -51,10 +59,10 @@ async function waitForServer(): Promise<void> {
   throw new Error(`the server did not answer on ${BASE_URL}; run \`just build-web-nas\` first`);
 }
 
-const { fixture, dark, steps } = parseArgs(process.argv.slice(2));
+const { fixture, dark, phone, steps } = parseArgs(process.argv.slice(2));
 if (steps.length === 0) {
   console.error(
-    'usage: just drive [--fixture basic] [--dark] cmd:<name> key:<chord> type:<text> shot:<name> aria …',
+    'usage: just drive [--fixture basic] [--dark] [--phone] cmd:<name> key:<chord> type:<text> shot:<name> aria …',
   );
   process.exit(2);
 }
@@ -82,7 +90,8 @@ try {
   await waitForServer();
   const browser = await chromium.launch();
   const page = await browser.newPage({
-    viewport: { width: 1280, height: 800 },
+    viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 },
+    ...(phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
     colorScheme: dark ? 'dark' : 'light',
     reducedMotion: 'reduce',
   });
@@ -119,6 +128,33 @@ try {
       case 'click':
         await page.getByText(value).first().click();
         break;
+      case 'tap':
+        await page
+          .getByText(value)
+          .or(page.getByLabel(value, { exact: true }))
+          .first()
+          .tap();
+        break;
+      case 'hold': {
+        // A finger held on the element, then lifted: a long press.
+        const box = await page
+          .getByText(value)
+          .or(page.getByLabel(value, { exact: true }))
+          .first()
+          .boundingBox();
+        if (!box) throw new Error(`nothing to hold for "${value}"`);
+        const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+        const cdp = await page.context().newCDPSession(page);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+        await page.clock.runFor(LONG_PRESS_HOLD_MS);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        break;
+      }
+      case 'size': {
+        const [width = 0, height = 0] = value.split('x').map(Number);
+        await page.setViewportSize({ width, height });
+        break;
+      }
       case 'wait':
         await page.getByText(value).first().waitFor({ timeout: 5000 });
         break;

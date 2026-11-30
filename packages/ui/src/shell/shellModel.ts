@@ -42,6 +42,7 @@ import type { ImportFile } from '../notebook/importFiles.ts';
 import type { ConfirmOptions, PromptOptions } from './Dialog.tsx';
 import { LayoutPolicy } from './layoutPolicy.ts';
 import { NotebookSession } from './notebookSession.ts';
+import { narrowScreen } from './touch.ts';
 
 /** A row in a context menu; `null` draws a separator. */
 export interface MenuItem {
@@ -297,6 +298,7 @@ export class ShellModel {
       focus: () => this.focusEditor(),
       input: () => document.querySelector<HTMLElement>('.pn-shell-main .pn-input'),
       sortTasks: () => this.notebook.peek()?.config.settings.peek().sortCheckedTasks ?? false,
+      keepKeyboardDown: narrowScreen,
     });
     // Undo and Redo are the shell's: with the file list in front they take back file actions (PRD §6.1).
     const undo = markdown.filter((s) => UNDO_IDS.has(s.id)).map((s) => this.undoByFocus(s));
@@ -744,6 +746,38 @@ export class ShellModel {
     this.open({ kind: 'menu', x: at.x, y: at.y, items });
   }
 
+  /**
+   * The note's actions on a phone (PRD §6.5), behind the ⋯ button at the end of the tab strip, as Notes on
+   * iPhone keeps them: finding in the note, the view, then the note's own verbs. A phone shows no status bar
+   * details, so the view is chosen here.
+   */
+  openNoteMenu(tab: Tab, at: { x: number; y: number }): void {
+    const path = { path: tab.path.peek() };
+    const view = (id: string, label: string): MenuItem => {
+      const active = this.menuCatalog.get(id)?.active?.() ?? false;
+      return this.commandItem(id, undefined, { label, shortcut: undefined, checked: active });
+    };
+    const items = [
+      this.commandItem('shell.find', undefined, { label: 'Find in Note', shortcut: undefined }),
+      null,
+      view('view.viewRich', 'Rich'),
+      view('view.viewFormatted', 'Formatted'),
+      view('view.viewRaw', 'Raw'),
+      null,
+      this.commandItem(
+        'shell.pinTab',
+        { tabId: tab.id },
+        { label: tab.pinned.peek() ? 'Unpin Tab' : 'Pin Tab' },
+      ),
+      this.commandItem('shell.rename', path, { shortcut: undefined }),
+      this.commandItem('shell.moveTo', path),
+      this.commandItem('shell.showInSidebar', path),
+      null,
+      this.commandItem('shell.deleteNote', undefined, { danger: true, shortcut: undefined }),
+    ];
+    this.open({ kind: 'menu', x: at.x, y: at.y, items });
+  }
+
   /** A tab's right-click menu: pin it, show it in the sidebar, or close it, the others, or all of them. */
   openTabMenu(tab: Tab, at: { x: number; y: number }): void {
     const target = { tabId: tab.id };
@@ -1165,6 +1199,11 @@ export class ShellModel {
     } catch {
       // Storage disabled: the zoom lasts until the page closes.
     }
+  }
+
+  /** On a phone, the panel drawer steps aside for the note (a tap beside it, or Back); never saved. */
+  tuckPanel(): void {
+    this.panelTucked.value = true;
   }
 
   toggleSidebar(): void {
@@ -2349,9 +2388,4 @@ function pictureStillAt(state: EditorState, picture: PictureAt): boolean {
   if (!url) return false;
   const found = pictureWithUrlAt(tokens, url.start, doc);
   return found?.start === picture.start && found.end === picture.end && found.url === picture.url;
-}
-
-/** The width at which the rail's panel floats over the note (shell.css's phone rule). */
-function narrowScreen(): boolean {
-  return globalThis.matchMedia?.('(max-width: 640px)').matches === true;
 }

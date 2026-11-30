@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { MenuItem } from './shellModel.ts';
+import { narrowScreen } from './touch.ts';
 
 /** A context menu at a point: arrow keys and Enter, Escape or a click outside to close. */
 export function ContextMenu(props: {
@@ -11,7 +12,8 @@ export function ContextMenu(props: {
 }) {
   const ref = useRef<HTMLUListElement>(null);
   const enabled = props.items.map((it, i) => (it && !it.disabled ? i : -1)).filter((i) => i >= 0);
-  const [index, setIndex] = useState(enabled[0] ?? -1);
+  // On a phone the menu opens under a finger, so no item starts out marked as if chosen.
+  const [index, setIndex] = useState(narrowScreen() ? -1 : (enabled[0] ?? -1));
   const [pos, setPos] = useState({ x: props.x, y: props.y });
 
   useLayoutEffect(() => {
@@ -34,7 +36,8 @@ export function ContextMenu(props: {
   };
   const step = (d: number) => {
     const at = enabled.indexOf(index);
-    setIndex(enabled[(at + d + enabled.length) % enabled.length] ?? -1);
+    const next = at < 0 ? (d > 0 ? 0 : enabled.length - 1) : (at + d + enabled.length) % enabled.length;
+    setIndex(enabled[next] ?? -1);
   };
 
   return (

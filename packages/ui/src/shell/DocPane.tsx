@@ -7,6 +7,7 @@ import type { Notebook } from '../notebook/notebook.ts';
 import type { Tab } from '../notebook/tab.ts';
 import { Icon } from './Icon.tsx';
 import type { ShellModel } from './shellModel.ts';
+import { phone } from './touch.ts';
 
 /* The note in front, its banners, and the status bar under it: the same in both layouts. */
 
@@ -288,10 +289,14 @@ export function StatusBar({
     const p = state.document.getPosition(state.selection.value.caret);
     position = `Ln ${p.line + 1}, Col ${p.column + 1}`;
   }
+  // A phone keeps the note's whole height, as Notes on iPhone does: the bar shows only a notice, and the view is
+  // chosen from the Note Actions menu (PRD §6.5). The notice's live region stays, so it is still announced.
+  const details = state && !phone.value;
+  const bare = phone.value && !notice;
   return (
-    <footer class="pn-status">
+    <footer class={`pn-status${bare ? ' pn-status-bare' : ''}`}>
       <span class={`pn-status-notice${notice?.kind === 'error' ? ' pn-error' : ''}`} role="status">
-        {notice?.text ?? (tab?.saved.value ? 'Saved' : '')}
+        {notice?.text ?? (tab?.saved.value && !phone.value ? 'Saved' : '')}
         {notice?.action && (
           <button
             class="pn-status-action"
@@ -304,7 +309,7 @@ export function StatusBar({
           </button>
         )}
       </span>
-      {state && (
+      {details && (
         <>
           <span>{position}</span>
           <span>

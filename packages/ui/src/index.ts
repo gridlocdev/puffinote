@@ -126,6 +126,8 @@ export {
 } from './platform/index.ts';
 export { pickImportFiles } from './shell/importPicker.ts';
 export { Shell } from './shell/Shell.tsx';
+export { followBack } from './shell/backStack.ts';
+export { followKeyboard, followLongPress } from './shell/touch.ts';
 export {
   type MenuItem,
   type Overlay,

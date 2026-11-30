@@ -31,6 +31,8 @@ export interface EditorCommandTarget {
   readonly input?: () => HTMLElement | null;
   /** Whether ticking a task done moves it below the open ones in its list (Settings, PRD §9). */
   readonly sortTasks?: () => boolean;
+  /** Whether a view change leaves the keyboard down: on a phone it would cover the note just switched to. */
+  readonly keepKeyboardDown?: () => boolean;
 }
 
 /**
@@ -51,7 +53,7 @@ export function markdownCommandSpecs(target: EditorCommandTarget): CommandSpec[]
     const s = target.state();
     if (!s) return;
     s.mode.value = m;
-    target.focus();
+    if (!target.keepKeyboardDown?.()) target.focus();
   };
   const caretHeading = (): number => {
     const s = target.state();

@@ -100,9 +100,14 @@ body {
   cursor: pointer;
 }
 
-.pw-row-main:hover,
 .pw-row-main:focus-visible {
   background: var(--pn-hover);
+}
+
+@media (hover: hover) {
+  .pw-row-main:hover {
+    background: var(--pn-hover);
+  }
 }
 
 .pw-row-text {
@@ -132,9 +137,21 @@ body {
   margin-right: 6px;
 }
 
-.pw-row:hover .pw-row-forget,
 .pw-row-forget:focus-visible {
   visibility: visible;
+}
+
+@media (hover: hover) {
+  .pw-row:hover .pw-row-forget {
+    visibility: visible;
+  }
+}
+
+/* A finger can't hover, so on a touch screen the button stays in view. */
+@media (hover: none) {
+  .pw-row-forget {
+    visibility: visible;
+  }
 }
 
 .pw-actions {

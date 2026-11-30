@@ -979,6 +979,40 @@ describe('ShellModel narrow screens (PRD §6)', () => {
   });
 });
 
+describe('ShellModel Note Actions on a phone (PRD §6.5)', () => {
+  it('lists find, the view with the current one ticked, then the note’s own actions', async () => {
+    const nb = await Notebook.open(new MemoryStore('N', { 'a.md': '# A' }), {
+      prefs: memoryPrefs({ autoSave: false }),
+    });
+    const m = new ShellModel();
+    m.session.set(nb);
+    const a = (await nb.openFile('a.md'))!;
+    m.openNoteMenu(a, { x: 0, y: 0 });
+    const o = m.overlay.value;
+    if (o?.kind !== 'menu') throw new Error('no menu');
+    expect(o.items.map((i) => i?.label ?? '—')).toEqual([
+      'Find in Note',
+      '—',
+      'Rich',
+      'Formatted',
+      'Raw',
+      '—',
+      'Pin Tab',
+      'Rename…',
+      'Move To…',
+      'Show in Sidebar',
+      '—',
+      'Delete Note…',
+    ]);
+    expect(o.items.filter((i) => i?.checked).map((i) => i?.label)).toEqual(['Rich']);
+    expect(o.items.every((i) => !i?.shortcut)).toBe(true);
+    o.items.find((i) => i?.label === 'Raw')!.run();
+    expect(a.state?.mode.value).toBe('raw');
+    m.close();
+    m.session.set(null);
+  });
+});
+
 describe('ShellModel Show Trash (PRD §6.1)', () => {
   it('opens the Trash dialog even when the notebook’s Trash is empty', async () => {
     const nb = await Notebook.open(new MemoryStore('N', { 'a.md': '' }), { prefs: memoryPrefs() });

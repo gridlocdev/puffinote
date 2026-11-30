@@ -16,7 +16,13 @@ export function RailLayout({ model, nb }: { readonly model: ShellModel; readonly
   return (
     <>
       <RailNav model={model} nb={nb} />
-      {model.panelShown(nb) && <RailPanel model={model} nb={nb} />}
+      {model.panelShown(nb) && (
+        <>
+          {/* On a phone the panel is a drawer over the note; a tap beside it puts it away (shell.css). */}
+          <div class="pn-scrim" aria-hidden="true" onClick={() => model.tuckPanel()} />
+          <RailPanel model={model} nb={nb} />
+        </>
+      )}
       <main class="pn-shell-main pn-card">
         {model.showTabBar.value && <TabStrip model={model} nb={nb} />}
         <div class="pn-document">
@@ -101,9 +107,19 @@ function RailNav({ model, nb }: { readonly model: ShellModel; readonly nb: Noteb
           <Icon name={p.icon} />
         </button>
       ))}
+      {/* A phone has no ⌘K: the command menu's way in (shown at phone width only, shell.css). */}
+      <button
+        class="pn-rail-button pn-phone-only"
+        title="Commands"
+        aria-label="Commands"
+        aria-haspopup="dialog"
+        onClick={() => model.open({ kind: 'commands' })}
+      >
+        <Icon name="ellipsis" />
+      </button>
       <span class="pn-rail-gap" />
       <button
-        class="pn-rail-button"
+        class="pn-rail-button pn-rail-toggle"
         aria-expanded={!collapsed}
         title={tip(model, 'view.toggleSidebar')}
         aria-label="Toggle Sidebar"

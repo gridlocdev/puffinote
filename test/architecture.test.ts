@@ -527,6 +527,55 @@ function stale(list: Counts, findings: Finding[]): string[] {
     .map(([key, n]) => `${key} (listed ${n}, found ${counts.get(key) ?? 0})`);
 }
 
+// ── Styles ────────────────────────────────────────────────────────────────
+
+/**
+ * `:hover` rules outside `@media (hover: hover)`: a phone keeps the hover style on whatever a finger last
+ * tapped (PRD §6.5). Each is `file:line`.
+ */
+function bareHovers(): string[] {
+  const found: string[] = [];
+  for (const part of parts) {
+    const dir = path.join(ROOT, part);
+    if (!existsSync(dir)) continue;
+    const files = (readdirSync(dir, { recursive: true }) as string[])
+      .map((file) => file.split(path.sep).join('/'))
+      .filter((file) => file.endsWith('.css') && !file.split('/').some((segment) => SKIP_DIRS.has(segment)));
+    for (const file of files) {
+      const text = readFileSync(path.join(dir, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, (c) =>
+        c.replace(/[^\n]/g, ' '),
+      );
+      // The depth of each open block, and the depth inside a `@media (hover: hover)` block (0 when outside one).
+      let depth = 0;
+      let hoverDepth = 0;
+      let selector = '';
+      text.split('\n').forEach((line, index) => {
+        for (const ch of line) {
+          if (ch === '{') {
+            depth++;
+            if (!hoverDepth && /@media[^{]*\(hover:\s*hover\)/.test(selector)) hoverDepth = depth;
+            else if (!hoverDepth && selector.includes(':hover')) found.push(`${part}/${file}:${index + 1}`);
+            selector = '';
+          } else if (ch === '}') {
+            if (depth === hoverDepth) hoverDepth = 0;
+            depth--;
+            selector = '';
+          } else if (ch === ';') selector = '';
+          else selector += ch;
+        }
+        selector += ' ';
+      });
+    }
+  }
+  return found;
+}
+
+describe('styles', () => {
+  it('keep :hover rules inside @media (hover: hover), so a tap leaves no hover style behind', () => {
+    expect(bareHovers()).toEqual([]);
+  });
+});
+
 describe('architecture', () => {
   const found = scan();
   const violations = found.filter((f) => !f.exception);

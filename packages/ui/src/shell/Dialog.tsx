@@ -20,10 +20,13 @@ export function Dialog(props: {
 }) {
   const ref = useRef<HTMLFormElement>(null);
   useLayoutEffect(() => {
-    // The first control that can take the keyboard: never a disabled button (an empty Trash's Empty Trash…).
+    // The first control that can take the keyboard: never a disabled button (an empty Trash's Empty Trash…). On a
+    // touch screen the dialog itself takes it unless a field asks to, so a sheet opens without the on-screen
+    // keyboard over it (PRD §6.5).
+    const coarse = coarsePointer();
     const first =
       ref.current?.querySelector<HTMLElement>('[data-autofocus]') ??
-      (ref.current ? focusables(ref.current)[0] : undefined);
+      (ref.current ? (coarse ? ref.current : focusables(ref.current)[0]) : undefined);
     first?.focus();
     if (first instanceof HTMLInputElement) {
       const [a, b] = (first.dataset.select ?? '').split(',').map(Number);
@@ -61,6 +64,7 @@ export function Dialog(props: {
       <div class={`pn-dialog ${props.class ?? ''}`} role="dialog" aria-modal="true" aria-label={props.title}>
         <form
           ref={ref}
+          tabIndex={coarsePointer() ? -1 : undefined}
           class="pn-dialog-form"
           onKeyDown={(e) => {
             if (matches(SUBMIT_SHORTCUT, e) && !isComposingKey(e)) {
@@ -94,6 +98,11 @@ export function Dialog(props: {
       </div>
     </div>
   );
+}
+
+/** Whether the main pointer is a finger. */
+function coarsePointer(): boolean {
+  return globalThis.matchMedia?.('(pointer: coarse)').matches === true;
 }
 
 /** Where Tab (or Shift+Tab, `back`) goes from stop `at` of `count`, wrapping; `at` is -1 when focus is elsewhere. */
@@ -161,6 +170,8 @@ export function PromptDialog(props: PromptOptions & { readonly onDone: (value: s
             value={value}
             spellcheck={false}
             autocomplete="off"
+            enterkeyhint="done"
+            data-autofocus
             data-select={props.select ? props.select.join(',') : undefined}
             aria-invalid={problem ? true : undefined}
             aria-description={props.suffix ? `Ends in ${props.suffix}` : undefined}

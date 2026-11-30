@@ -249,9 +249,11 @@
   user-select: none;
   -webkit-user-select: none;
 }
-.pn-code-copy:hover {
-  color: var(--pn-fg);
-  border-color: var(--pn-muted);
+@media (hover: hover) {
+  .pn-code-copy:hover {
+    color: var(--pn-fg);
+    border-color: var(--pn-muted);
+  }
 }
 .pn-code-copy-icon {
   display: inline-flex;
