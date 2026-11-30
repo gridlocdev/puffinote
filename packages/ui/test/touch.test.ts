@@ -108,3 +108,38 @@ describe('switching the view', () => {
     expect(run(true)).not.toHaveBeenCalled();
   });
 });
+
+describe('the Format sheet’s commands', () => {
+  const setup = (text: string, caret: number) => {
+    const state = new EditorState(text);
+    state.select(caret, caret);
+    const focus = vi.fn();
+    const specs = markdownCommandSpecs({ state: () => state, focus, keepKeyboardDown: () => true });
+    const run = (id: string) => specs.find((s) => s.id === id)!.run();
+    const active = (id: string) => specs.find((s) => s.id === id)!.active!();
+    return { state, focus, run, active };
+  };
+
+  it('marks Body on a line with no heading, and a heading on its line', () => {
+    const { active, run } = setup('plain', 0);
+    expect(active('format.paragraph')).toBe(true);
+    run('format.h3');
+    expect(active('format.h3')).toBe(true);
+    expect(active('format.paragraph')).toBe(false);
+  });
+
+  it('indents and outdents a list item', () => {
+    const { state, run } = setup('- a\n- b', 7);
+    run('format.indent');
+    expect(state.text).toBe('- a\n    - b');
+    run('format.outdent');
+    expect(state.text).toBe('- a\n- b');
+  });
+
+  it('inserts a table, and on a touch screen leaves the keyboard as it is', () => {
+    const { state, focus, run } = setup('', 0);
+    run('insert.table');
+    expect(state.text).toBe('|  |  |\n| --- | --- |\n|  |  |');
+    expect(focus).not.toHaveBeenCalled();
+  });
+});

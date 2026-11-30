@@ -42,7 +42,7 @@ import type { ImportFile } from '../notebook/importFiles.ts';
 import type { ConfirmOptions, PromptOptions } from './Dialog.tsx';
 import { LayoutPolicy } from './layoutPolicy.ts';
 import { NotebookSession } from './notebookSession.ts';
-import { narrowScreen } from './touch.ts';
+import { narrowScreen, touchScreen } from './touch.ts';
 
 /** A row in a context menu; `null` draws a separator. */
 export interface MenuItem {
@@ -215,6 +215,8 @@ export class ShellModel {
   readonly overlay = signal<Overlay | null>(null);
   /** The picture preview (PRD §10.6): under any menu or dialog, over everything else. */
   readonly preview = signal<PicturePreview | null>(null);
+  /** The Format sheet, open in place of the on-screen keyboard (PRD §6.5). */
+  readonly formatSheet = signal(false);
   /** Bumps when Filter or Search should put the caret in its box. */
   readonly focusPanelTick = signal(0);
   /** Find in Note's box (PRD §10.7): its text while the bar is open, null while it is closed. */
@@ -298,7 +300,7 @@ export class ShellModel {
       focus: () => this.focusEditor(),
       input: () => document.querySelector<HTMLElement>('.pn-shell-main .pn-input'),
       sortTasks: () => this.notebook.peek()?.config.settings.peek().sortCheckedTasks ?? false,
-      keepKeyboardDown: narrowScreen,
+      keepKeyboardDown: touchScreen,
     });
     // Undo and Redo are the shell's: with the file list in front they take back file actions (PRD §6.1).
     const undo = markdown.filter((s) => UNDO_IDS.has(s.id)).map((s) => this.undoByFocus(s));
@@ -313,6 +315,11 @@ export class ShellModel {
     // Nor do they run while Keyboard Shortcuts listens for a key to look up: a menu bar shortcut only shows its
     // command then.
     this.shellCatalog.gate = this.menuCatalog.gate = () => !this.asking && !this.keyLookup.peek().listening;
+    // The Format sheet formats the note in front: another note, or none, closes it.
+    effect(() => {
+      void this.activeTab.value;
+      this.formatSheet.value = false;
+    });
     // The preview's offsets belong to the note it was opened from: another note in front closes it.
     effect(() => {
       const tab = this.activeTab.value;
@@ -490,6 +497,20 @@ export class ShellModel {
     if (!book) return;
     book.cycleTab(delta);
     if (book.active.peek()?.state) this.focusEditor();
+  }
+
+  /** Aa on the keyboard bar: put the keyboard away and show the Format sheet in its place. */
+  openFormatSheet(): void {
+    if (!this.activeState.peek()) return;
+    (globalThis.document?.activeElement as HTMLElement | null)?.blur();
+    this.formatSheet.value = true;
+  }
+
+  /** Close the Format sheet; `keyboard` brings the keyboard back, as its ✕ does. */
+  closeFormatSheet(keyboard: boolean): void {
+    this.formatSheet.value = false;
+    // Straight away, not after a tick: iOS raises the keyboard only for a focus made in the tap itself.
+    if (keyboard) globalThis.document?.querySelector<HTMLElement>('.pn-shell-main .pn-input')?.focus();
   }
 
   focusEditor(): void {
@@ -1840,6 +1861,28 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       global: true,
       enabled: hasNb,
       run: () => m.open({ kind: 'quickOpen' }),
+    },
+    {
+      id: 'shell.formatSheet',
+      title: 'Format…',
+      description: 'Show the formatting buttons in place of the on-screen keyboard.',
+      group: 'Format',
+      keywords: 'style heading bold list',
+      // Only on a touch screen: elsewhere the keys and the menu bar format.
+      hidden: true,
+      enabled: () => m.activeState.peek() !== null && touchScreen(),
+      run: () => m.openFormatSheet(),
+    },
+    {
+      id: 'shell.hideKeyboard',
+      title: 'Hide Keyboard',
+      description: 'Put the on-screen keyboard away.',
+      group: 'Format',
+      keywords: 'done dismiss',
+      // The keyboard bar's ✓, in place of the one iOS puts over the keyboard.
+      hidden: true,
+      enabled: () => touchScreen(),
+      run: () => (globalThis.document?.activeElement as HTMLElement | null)?.blur(),
     },
     {
       id: 'shell.find',

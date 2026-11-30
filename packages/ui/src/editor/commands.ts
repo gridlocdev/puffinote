@@ -1005,6 +1005,30 @@ export function ruleEdit(doc: TextDocument, sel: Selection): Edit {
   return { start: end, length: 0, text, anchor: end + text.length, caret: end + text.length };
 }
 
+/** The empty table Insert Table puts in: a header row and one row, two columns wide. */
+const EMPTY_TABLE = ['|  |  |', '| --- | --- |', '|  |  |'];
+
+/**
+ * Insert Table: an empty two-by-two table with the caret in its first cell. On an empty line it takes the line;
+ * after text it goes below it. A blank line keeps it apart from text above and below, which would otherwise
+ * join the paragraph or the table.
+ */
+export function tableEdit(doc: TextDocument, sel: Selection): Edit {
+  const line = lineOf(doc, sel.caret);
+  const eol = lineEnding(doc);
+  const start = doc.getLineStart(line);
+  const content = contentOf(doc.getLineText(line));
+  const end = start + content.length;
+  const blank = (n: number) =>
+    n < 0 || n >= doc.lineCount || contentOf(doc.getLineText(n)).trim().length === 0;
+  const table = EMPTY_TABLE.join(eol) + (blank(line + 1) ? '' : eol);
+  const empty = content.trim().length === 0;
+  const before = empty ? (blank(line - 1) ? '' : eol) : eol + eol;
+  const at = empty ? start : end;
+  const caret = at + before.length + 2;
+  return { start: at, length: empty ? end - start : 0, text: before + table, anchor: caret, caret };
+}
+
 // ----- Line operations -----
 
 /**

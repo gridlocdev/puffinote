@@ -7,6 +7,8 @@ import { after } from '../schedule.ts';
 
 /** Narrower than this is a phone: the rail is a bar along the bottom and the panel a drawer. Matches shell.css. */
 export const PHONE_QUERY = '(max-width: 640px)';
+/** A screen worked with a finger, with no mouse or trackpad: a phone or an iPad on its own. */
+export const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
 /** How long a finger rests on something before its menu opens. */
 export const LONG_PRESS_MS = 500;
 /** How far a finger moves before it is a scroll rather than a long press. */
@@ -30,6 +32,29 @@ export const phone: ReadonlySignal<boolean> = watch(PHONE_QUERY);
 export function narrowScreen(): boolean {
   return typeof matchMedia === 'function' && matchMedia(PHONE_QUERY).matches;
 }
+
+/** The note's text input, which takes the keyboard. */
+const EDITOR_INPUT = '.pn-shell-main .pn-input';
+
+function watchFocus(selector: string): ReadonlySignal<boolean> {
+  const focused = signal(false);
+  if (typeof document === 'undefined') return focused;
+  const update = () => (focused.value = !!(document.activeElement as Element | null)?.matches(selector));
+  document.addEventListener('focusin', update);
+  document.addEventListener('focusout', update);
+  return focused;
+}
+
+/** True while the note's text input has the keyboard. */
+export const editorFocused: ReadonlySignal<boolean> = watchFocus(EDITOR_INPUT);
+
+/** Whether the page is on a phone-width or touch screen now (asked afresh, without subscribing). */
+export function touchScreen(): boolean {
+  return narrowScreen() || (typeof matchMedia === 'function' && matchMedia(TOUCH_QUERY).matches);
+}
+
+/** True while the screen is worked with a finger. */
+export const touch: ReadonlySignal<boolean> = watch(TOUCH_QUERY);
 
 /** Whether a finger that started at (x0, y0) and is now at (x, y) has moved far enough to be a scroll. */
 export function movedPast(x0: number, y0: number, x: number, y: number): boolean {

@@ -5,6 +5,7 @@ import { MarkdownEditor } from '../editor/MarkdownEditor.tsx';
 import { settleMs, useSettled } from '../editor/settled.ts';
 import type { Notebook } from '../notebook/notebook.ts';
 import type { Tab } from '../notebook/tab.ts';
+import { FormatControls } from './FormatBar.tsx';
 import { Icon } from './Icon.tsx';
 import type { ShellModel } from './shellModel.ts';
 import { phone } from './touch.ts';
@@ -117,6 +118,7 @@ export function Document(props: { readonly model: ShellModel; readonly nb: Noteb
           }}
         />
       </div>
+      <FormatControls model={model} state={tab.state} />
     </>
   );
 }

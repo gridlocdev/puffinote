@@ -1355,7 +1355,7 @@
 }
 
 /* A phone's bar with no notice (PRD §6.5): its live region stays in the page, taking no room. */
-.pn-status-bare {
+.pn-status.pn-status-bare {
   height: 0;
   padding: 0;
   border: 0;
@@ -2287,4 +2287,141 @@ input:disabled {
     border-width: 1px 0 0;
     border-radius: 14px 14px 0 0;
   }
+}
+
+/* The keyboard bar and the Format sheet, on a touch screen (PRD §6.5) */
+.pn-keyboard-bar {
+  display: flex;
+  justify-content: space-around;
+  margin: 6px max(8px, env(safe-area-inset-left)) 6px max(8px, env(safe-area-inset-right));
+  padding: 2px 4px;
+  border: 1px solid var(--pn-border);
+  border-radius: 24px;
+  background: var(--pn-chrome-bg);
+  box-shadow: var(--pn-shadow);
+}
+
+.pn-keyboard-bar button,
+.pn-format-sheet button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--pn-text-strong);
+  font: inherit;
+}
+
+.pn-keyboard-bar .pn-icon svg,
+.pn-format-sheet .pn-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.pn-keyboard-bar-text {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.pn-format-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 max(8px, env(safe-area-inset-left)) 0 max(8px, env(safe-area-inset-right));
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+  border: 1px solid var(--pn-border);
+  border-radius: 24px 24px 0 0;
+  background: var(--pn-chrome-bg);
+  box-shadow: var(--pn-shadow);
+}
+
+.pn-format-sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 6px;
+}
+
+.pn-format-sheet h2 {
+  margin: 0;
+  color: var(--pn-text-strong);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.pn-format-sheet .pn-format-close {
+  border-radius: 50%;
+  background: var(--pn-fill);
+}
+
+.pn-format-styles {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  overflow-x: auto;
+  border-radius: 22px;
+  background: var(--pn-fill);
+  scrollbar-width: none;
+}
+
+.pn-format-sheet .pn-format-styles button {
+  flex: 1 0 auto;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.pn-format-sheet .pn-format-styles button[aria-pressed='true'] {
+  background: var(--pn-accent);
+  color: var(--pn-on-accent);
+}
+
+.pn-format-sheet .pn-format-style-h1 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.pn-format-sheet .pn-format-style-h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.pn-format-sheet .pn-format-style-h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pn-format-sheet .pn-format-style-paragraph {
+  font-size: 15px;
+}
+
+.pn-format-row {
+  display: flex;
+  gap: 8px;
+}
+
+.pn-format-group {
+  display: flex;
+  flex: auto;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--pn-fill);
+}
+
+.pn-format-sheet .pn-format-group button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+.pn-format-group button + button {
+  border-left: 1px solid var(--pn-border);
+}
+
+.pn-shell:has(.pn-format-sheet) .pn-rail {
+  display: none;
 }

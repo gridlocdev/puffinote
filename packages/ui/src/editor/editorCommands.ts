@@ -13,12 +13,14 @@ import {
   quoteEdit,
   removeTaskEdit,
   ruleEdit,
+  tableEdit,
   toggleInlineEdit,
   toggleTaskEdit,
   withTaskSort,
   type Edit,
 } from './commands.ts';
 import type { EditorState } from './editorState.ts';
+import { pickPictures } from './pickPictures.ts';
 import type { ViewMode } from './reveal.ts';
 import type { Selection, TextDocument } from '@puffinote/text';
 
@@ -31,7 +33,10 @@ export interface EditorCommandTarget {
   readonly input?: () => HTMLElement | null;
   /** Whether ticking a task done moves it below the open ones in its list (Settings, PRD §9). */
   readonly sortTasks?: () => boolean;
-  /** Whether a view change leaves the keyboard down: on a phone it would cover the note just switched to. */
+  /**
+   * Whether a command leaves the keyboard as it is instead of putting it in the editor: on a touch screen the
+   * on-screen keyboard would come up over the note, or over the Format sheet the command was run from.
+   */
   readonly keepKeyboardDown?: () => boolean;
 }
 
@@ -47,13 +52,16 @@ export function markdownCommandSpecs(target: EditorCommandTarget): CommandSpec[]
     const s = target.state();
     if (!s) return;
     s.apply(fn(s.document, s.selection.value));
-    target.focus();
+    focus();
+  };
+  const focus = (): void => {
+    if (!target.keepKeyboardDown?.()) target.focus();
   };
   const mode = (m: ViewMode) => (): void => {
     const s = target.state();
     if (!s) return;
     s.mode.value = m;
-    if (!target.keepKeyboardDown?.()) target.focus();
+    focus();
   };
   const caretHeading = (): number => {
     const s = target.state();
@@ -313,6 +321,30 @@ export function markdownCommandSpecs(target: EditorCommandTarget): CommandSpec[]
       enabled: has,
       run: edit((d, s) => listEdit(d, s, 'ordered')),
     },
+    {
+      id: 'format.indent',
+      title: 'Indent',
+      description: 'Indent the line or lines, nesting a list item under the one above.',
+      group: 'Format',
+      icon: 'list-indent-increase',
+      enabled: has,
+      run: () => {
+        target.state()?.indent(false);
+        focus();
+      },
+    },
+    {
+      id: 'format.outdent',
+      title: 'Outdent',
+      description: 'Outdent the line or lines by one step.',
+      group: 'Format',
+      icon: 'list-indent-decrease',
+      enabled: has,
+      run: () => {
+        target.state()?.indent(true);
+        focus();
+      },
+    },
   ];
   for (let level = 1; level <= 6; level++) {
     specs.push({
@@ -336,6 +368,7 @@ export function markdownCommandSpecs(target: EditorCommandTarget): CommandSpec[]
       shortcut: 'mod+0',
       icon: 'remove-formatting',
       enabled: has,
+      active: () => caretHeading() === 0,
       run: edit((d, s) => headingEdit(d, s, 0)),
     },
     {
@@ -357,6 +390,35 @@ export function markdownCommandSpecs(target: EditorCommandTarget): CommandSpec[]
       icon: 'square-code',
       enabled: has,
       run: edit(codeBlockEdit),
+    },
+    {
+      id: 'insert.table',
+      title: 'Insert Table',
+      description: 'Insert an empty table, two columns by two rows.',
+      group: 'Insert',
+      icon: 'table',
+      enabled: has,
+      run: edit(tableEdit),
+    },
+    {
+      id: 'insert.picture',
+      title: 'Insert Picture…',
+      description: 'Pick pictures to save in the notebook and put in the note.',
+      group: 'Insert',
+      icon: 'paperclip',
+      keywords: 'attach image photo camera',
+      enabled: () => has() && !!target.input?.(),
+      // The editor's paste handler saves pictures and links them where the caret is, as for a pasted picture.
+      run: () =>
+        pickPictures((files) => {
+          const data = new DataTransfer();
+          for (const f of files) data.items.add(f);
+          target
+            .input?.()
+            ?.dispatchEvent(
+              new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+            );
+        }),
     },
     {
       id: 'insert.hr',

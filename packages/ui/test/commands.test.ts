@@ -8,6 +8,7 @@ import {
   deleteLinesEdit,
   pictureLinesEdit,
   ruleEdit,
+  tableEdit,
   backspacePairEdit,
   deleteRangeEdit,
   duplicateLinesEdit,
@@ -139,6 +140,20 @@ describe('Enter (PRD §10.1)', () => {
 
   it('keeps the indent inside code', () => {
     expect(enter('    x = 1|', 'live', 'code')).toBe('    x = 1\n    |');
+  });
+});
+
+describe('Insert Table', () => {
+  it('takes an empty line, with the caret in the first cell', () => {
+    expect(run('|', tableEdit)).toBe('| | |  |\n| --- | --- |\n|  |  |');
+  });
+
+  it('goes below text, apart from it and from the text after', () => {
+    expect(run('a|\nb', tableEdit)).toBe('a\n\n| | |  |\n| --- | --- |\n|  |  |\n\nb');
+  });
+
+  it('keeps apart from a paragraph above an empty line', () => {
+    expect(run('a\n|', tableEdit)).toBe('a\n\n| | |  |\n| --- | --- |\n|  |  |');
   });
 });
 

@@ -23,6 +23,7 @@ export {
   pictureLinesEdit,
   removeRangeEdit,
   ruleEdit,
+  tableEdit,
   setTaskStateEdit,
   softBreakEdit,
   toggleInlineEdit,

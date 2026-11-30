@@ -68,17 +68,19 @@ export class BackStack {
   }
 }
 
-/** How many layers are over the note: an overlay or picture, then the panel drawer on a phone. */
+/** How many layers are over the note: an overlay, a picture, the Format sheet, then the panel drawer on a phone. */
 export function openLayers(model: ShellModel): number {
   const nb = model.notebook.value;
   const drawer = !!nb && phone.value && model.layout.value === 'rail' && model.panelShown(nb);
-  return (model.overlay.value ? 1 : 0) + (model.preview.value ? 1 : 0) + (drawer ? 1 : 0);
+  const sheet = model.formatSheet.value ? 1 : 0;
+  return (model.overlay.value ? 1 : 0) + (model.preview.value ? 1 : 0) + sheet + (drawer ? 1 : 0);
 }
 
-/** Closes the top layer: the overlay, then the picture, then the drawer. */
+/** Closes the top layer: the overlay, then the picture, then the Format sheet, then the drawer. */
 export function closeTopLayer(model: ShellModel): void {
   if (model.overlay.peek()) model.close();
   else if (model.preview.peek()) model.closePreview();
+  else if (model.formatSheet.peek()) model.closeFormatSheet(false);
   else model.tuckPanel();
 }
 

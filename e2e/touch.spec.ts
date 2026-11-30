@@ -69,6 +69,47 @@ test.describe('On a phone', () => {
     await expect(page.getByRole('tab', { name: /Welcome/ })).toBeVisible();
   });
 
+  test('the keyboard bar inserts a table, and Aa formats from a sheet in the keyboard’s place', async ({
+    page,
+  }) => {
+    await files(page).getByText('Welcome').tap();
+    await expect(editor(page)).toBeFocused();
+    const bar = page.getByRole('toolbar', { name: 'Formatting' });
+    await bar.getByRole('button', { name: 'Table' }).tap();
+    await expect(page.getByRole('main').getByText('| --- | --- |')).toBeVisible();
+    await expect(editor(page)).toBeFocused();
+
+    await bar.getByRole('button', { name: 'Format' }).tap();
+    const sheet = page.getByRole('region', { name: 'Format' });
+    await expect(sheet).toBeVisible();
+    await expect(bar).toBeHidden();
+    await expect(editor(page)).not.toBeFocused();
+    await expect(sheet.getByRole('button', { name: 'Body' })).toHaveAttribute('aria-pressed', 'true');
+    await sheet.getByRole('button', { name: 'Subheading' }).tap();
+    await expect(sheet.getByRole('button', { name: 'Subheading' })).toHaveAttribute('aria-pressed', 'true');
+    // The style in use stays when tapped again.
+    await sheet.getByRole('button', { name: 'Subheading' }).tap();
+    await expect(sheet.getByRole('button', { name: 'Subheading' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(editor(page)).not.toBeFocused();
+
+    // Back puts the sheet away; ✕ brings the keyboard back.
+    await page.goBack();
+    await expect(sheet).toBeHidden();
+    await editor(page).focus();
+    await bar.getByRole('button', { name: 'Format' }).tap();
+    await sheet.getByRole('button', { name: 'Close' }).tap();
+    await expect(sheet).toBeHidden();
+    await expect(editor(page)).toBeFocused();
+    await expect(bar).toBeVisible();
+    // The bar sits on the keyboard: no empty status bar under it.
+    await expect(page.locator('.pn-status')).toHaveCSS('height', '0px');
+
+    // ✓ puts the keyboard away, and the bar with it.
+    await bar.getByRole('button', { name: 'Hide Keyboard' }).tap();
+    await expect(editor(page)).not.toBeFocused();
+    await expect(bar).toBeHidden();
+  });
+
   test('the Commands button opens the command menu', async ({ page }) => {
     await page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: 'Commands' }).tap();
     await expect(page.getByRole('dialog', { name: 'Command menu' })).toBeVisible();
