@@ -4,7 +4,7 @@ A TypeScript notes app for folders of Markdown files. One UI runs in the browser
 
 ## Gates
 
-- `just check` (= `pnpm check`) must pass before you commit: Prettier check, ESLint, `tsc -b`, Vitest (including the architecture rules in `test/architecture.test.ts`), and the build.
+- `just check` (= `pnpm check`) must pass before you commit: Prettier check, ESLint, `tsc -b`, Vitest (including the architecture rules in `test/architecture.test.ts`), the build, and on a Mac the iOS app's Swift compiled with warnings as errors. Fix a Swift warning; don't turn the setting off.
 - When the owner corrects something, turn the correction into a rule in `test/architecture.test.ts` or a test, not a comment or a line here.
 - Never add to `test/architecture-baseline.json`. Fix the violation; lower or delete its entry when you do. A comment is never permission: a deliberate exception (`ignoreError(promise, 'why')`, an `eslint-disable`, a `@ts-expect-error`) goes in `test/architecture-exceptions.json` only after the owner agrees.
 - Timers in the page go through `packages/ui/src/schedule.ts` (`after`, `nextFrame`), never `setTimeout` or `requestAnimationFrame` directly.

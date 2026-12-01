@@ -268,6 +268,12 @@ fmt:
 fmt-check:
     pnpm format:check
 
+# Compile the iOS app's Swift with warnings as errors, as `check` does last on a Mac (needs the build first).
+[group('quality')]
+[macos]
+check-swift:
+    pnpm --filter @puffinote/ios check:swift
+
 # Architecture rules only: layers, entry points, platform APIs, swallowed errors, file size. Part of `check`.
 [group('quality')]
 check-arch:

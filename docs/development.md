@@ -139,6 +139,7 @@ just open-ios     # the same, then open the Xcode project: pick a simulator or y
 ```
 
 - To run it on your own iPhone, put your Apple team in `apps/ios/ios/signing.local.xcconfig` as `DEVELOPMENT_TEAM = <team ID>`. The file is gitignored; never put a team ID, signing identity or provisioning profile in the project itself (`apps/ios/test/project.test.ts` checks).
+- On a Mac, `just check` ends by compiling the app's Swift with every warning an error (`just check-swift` runs that step alone). A warning fails the check with its file and line; building in Xcode, warnings stay warnings. Capacitor's own packages aren't held to it. Elsewhere the step says it needs Xcode and passes.
 - Check the phone layout first in a browser: `just drive --phone <steps>` runs the app on a 390 × 844 touch screen, `size:320x640` makes it narrower, and `hold:<text>` long-presses. `e2e/touch.spec.ts` holds the phone scenarios.
 - On the simulator, use a made-up notebook (a folder of fixture notes in the simulator's Files app), never your own notes.
 - WebKit on iOS differs from Chromium in ways the browser checks can't show: it drops keys that arrive while the page writes the focused input, sends no `contextmenu` for a long press, and reports the keyboard only through `visualViewport`. Check typing, long press and the keyboard on the simulator after touching those parts.
