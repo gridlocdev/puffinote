@@ -33,6 +33,9 @@ test.describe('On a phone', () => {
     await files(page).getByText('Welcome').tap();
     await expect(page.getByRole('tab', { name: /Welcome/, selected: true })).toBeVisible();
     await expect(files(page)).toBeHidden();
+    // Text sized for a phone: the note at 18 px, the app's own text at 16 px.
+    await expect(page.locator('.pn-editor')).toHaveCSS('font-size', '18px');
+    await expect(page.getByRole('tab', { name: /Welcome/ })).toHaveCSS('font-size', '16px');
     await page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: 'Files' }).tap();
     await expect(files(page)).toBeVisible();
     await page.goBack();

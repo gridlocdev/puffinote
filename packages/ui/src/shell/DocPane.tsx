@@ -8,7 +8,7 @@ import type { Tab } from '../notebook/tab.ts';
 import { FormatControls } from './FormatBar.tsx';
 import { Icon } from './Icon.tsx';
 import type { ShellModel } from './shellModel.ts';
-import { phone } from './touch.ts';
+import { phone, touch, TOUCH_TEXT_SCALE } from './touch.ts';
 
 /* The note in front, its banners, and the status bar under it: the same in both layouts. */
 
@@ -88,7 +88,7 @@ export function Document(props: { readonly model: ShellModel; readonly nb: Noteb
           initialScrollTop={tab.scrollTop}
           onScroll={(top) => (tab.scrollTop = top)}
           placeholder="Start writing…"
-          zoom={model.zoom.value}
+          zoom={model.zoom.value * (touch.value ? TOUCH_TEXT_SCALE : 1)}
           sortTasks={nb.config.settings.value.sortCheckedTasks}
           onContextMenu={(at) => model.openEditorMenu(at)}
           onOpenPicture={(picture) => model.openPreview(picture)}

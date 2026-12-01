@@ -2059,6 +2059,11 @@ input:disabled {
  * Targets are 44 px, fields 16 px (iOS zooms into a smaller one), and long-pressed rows show no callout.
  */
 @media (pointer: coarse) {
+  /* Read at arm's length: the app's own text is 16 px, as a phone's lists are (the note is larger, touch.ts). */
+  :root {
+    --pn-ui-font: 16px/1.4 var(--pn-font);
+  }
+
   .pn-shell {
     height: var(--pn-frame-height, 100%);
     transform: translateY(var(--pn-frame-top, 0px));
@@ -2164,6 +2169,11 @@ input:disabled {
   .pn-shell-welcome {
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
       env(safe-area-inset-left);
+  }
+
+  /* The larger phone text keeps the width for itself: narrow margins, clear of the notch. */
+  .pn-shell .pn-content {
+    padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right));
   }
 
   .pn-layout-rail .pn-shell-main {

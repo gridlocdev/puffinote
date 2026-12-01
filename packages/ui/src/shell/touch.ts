@@ -9,6 +9,11 @@ import { after } from '../schedule.ts';
 export const PHONE_QUERY = '(max-width: 640px)';
 /** A screen worked with a finger, with no mouse or trackpad: a phone or an iPad on its own. */
 export const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
+/**
+ * How much larger a note's text is on a touch screen, on top of the user's zoom: 18 px body text instead of 16,
+ * since a phone is read further from the eye than its size suggests (PRD §6.5).
+ */
+export const TOUCH_TEXT_SCALE = 1.125;
 /** How long a finger rests on something before its menu opens. */
 export const LONG_PRESS_MS = 500;
 /** How far a finger moves before it is a scroll rather than a long press. */

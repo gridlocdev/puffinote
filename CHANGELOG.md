@@ -13,6 +13,7 @@
 ### Improvements
 
 - On a phone, opening a note leaves the keyboard down until you tap in the note, the app starts on the Files panel rather than a search box, and the welcome screen's Open button is centred and full width.
+- Larger text on phones and tablets: notes are 18 px with narrower margins, and lists, tabs and menus 16 px.
 - On a phone the status bar shows only notices, so the note gets the room. Targets are 44 px, fields don't make iOS zoom, and a tap leaves no hover style behind.
 
 ### Bugs fixed
