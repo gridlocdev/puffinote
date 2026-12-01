@@ -1,12 +1,13 @@
 import type { EditorState } from '../editor/editorState.ts';
 import { Icon } from './Icon.tsx';
 import type { ShellModel } from './shellModel.ts';
-import { editorFocused, touch } from './touch.ts';
+import { editorFocused, short, touch } from './touch.ts';
 
 /*
  * On a touch screen (PRD §6.5): the keyboard bar over the on-screen keyboard while the note has the keyboard, and
- * the Format sheet that Aa shows in the keyboard's place, as Notes on iPhone has them. Every button runs a
- * command from the catalog.
+ * the Format sheet that Aa shows in the keyboard's place, as Notes on iPhone has them. With little of the page
+ * showing (an iPad mini or a phone on its side, with the keyboard up), the bar holds every format button in one
+ * row that scrolls sideways instead, as Obsidian's does. Every button runs a command from the catalog.
  */
 
 /** A button's command, the icon or text it shows, and its name for a screen reader. */
@@ -60,6 +61,21 @@ const GROUPS: readonly (readonly (readonly Button[])[])[] = [
   ],
 ];
 
+/** The one row, by group: the styles, then the Format sheet's buttons, then what the keyboard bar inserts. */
+const STRIP: readonly (readonly Button[])[] = [
+  [
+    { id: 'format.h1', label: 'Title', icon: 'heading-1' },
+    { id: 'format.h2', label: 'Heading', icon: 'heading-2' },
+    { id: 'format.h3', label: 'Subheading', icon: 'heading-3' },
+    { id: 'format.paragraph', label: 'Body', icon: 'pilcrow' },
+  ],
+  ...GROUPS.flat(),
+  [
+    { id: 'insert.table', label: 'Table', icon: 'table' },
+    { id: 'insert.picture', label: 'Picture', icon: 'paperclip' },
+  ],
+];
+
 /** A tap that doesn't take the keyboard from the note. */
 const keepFocus = (e: Event) => e.preventDefault();
 
@@ -72,6 +88,9 @@ export function FormatControls({
   readonly state: EditorState;
 }) {
   if (!touch.value) return null;
+  if (short.value && (model.formatSheet.value || editorFocused.value)) {
+    return <FormatStrip model={model} state={state} />;
+  }
   if (model.formatSheet.value) return <FormatSheet model={model} state={state} />;
   if (!editorFocused.value) return null;
   const run = (id: string) => model.menuCatalog.run(id);
@@ -134,5 +153,60 @@ function FormatSheet({ model, state }: { readonly model: ShellModel; readonly st
         </div>
       ))}
     </section>
+  );
+}
+
+/** Every format button in one row over the keyboard, for when the Format sheet and the note don't both fit. */
+function FormatStrip({ model, state }: { readonly model: ShellModel; readonly state: EditorState }) {
+  // Follow the caret and the text, so the style in use stays marked.
+  void state.selection.value;
+  void state.version.value;
+  const catalog = model.menuCatalog;
+  const pressed = (id: string) => catalog.get(id)?.active?.() ?? false;
+  const run = (id: string) => {
+    // The style in use stays, as on the Format sheet.
+    if (id.startsWith('format.h') || id === 'format.paragraph') {
+      if (!pressed(id)) catalog.run(id);
+    } else catalog.run(id);
+  };
+  // A sheet left open from a taller window (turned on its side) closes into the keyboard; otherwise ✓ puts the
+  // keyboard away.
+  const sheet = model.formatSheet.value;
+  return (
+    <div class="pn-keyboard-bar pn-format-strip" role="toolbar" aria-label="Formatting">
+      <div class="pn-format-strip-scroll">
+        {STRIP.map((group, i) => (
+          <div key={i} class="pn-format-strip-group" role="group">
+            {group.map((b) => (
+              <button
+                key={b.id}
+                aria-label={b.label}
+                title={b.label}
+                aria-pressed={STYLES.some((s) => s.id === b.id) ? pressed(b.id) : undefined}
+                onPointerDown={keepFocus}
+                onMouseDown={keepFocus}
+                onClick={() => run(b.id)}
+              >
+                <Icon name={b.icon!} />
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      {sheet ? (
+        <button aria-label="Close" onClick={() => model.closeFormatSheet(true)}>
+          <Icon name="x" />
+        </button>
+      ) : (
+        <button
+          aria-label="Hide Keyboard"
+          onPointerDown={keepFocus}
+          onMouseDown={keepFocus}
+          onClick={() => catalog.run('shell.hideKeyboard')}
+        >
+          <Icon name="check" />
+        </button>
+      )}
+    </div>
   );
 }

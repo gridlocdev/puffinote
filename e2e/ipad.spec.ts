@@ -178,4 +178,37 @@ test.describe('On an iPad', () => {
     const settings = (await rail.getByRole('button', { name: 'Settings' }).boundingBox())!;
     expect(settings.y + settings.height).toBeLessThanOrEqual(shell.y + shell.height - 20);
   });
+
+  test('a tap in the note puts the Format sheet away, and with little room the bar is one row of every format button', async ({
+    page,
+  }) => {
+    await page.setViewportSize(sideways(MINI));
+    await files(page)
+      .getByRole('treeitem', { name: /^Welcome/ })
+      .tap();
+    const line = page.getByRole('main').getByText(/for the browser tests/);
+    await line.tap();
+    const bar = page.getByRole('toolbar', { name: 'Formatting' });
+    await bar.getByRole('button', { name: 'Format' }).tap();
+    const sheet = page.getByRole('region', { name: 'Format' });
+    await expect(sheet).toBeVisible();
+    // The keyboard comes back for the note, so the sheet goes.
+    await line.tap();
+    await expect(editor(page)).toBeFocused();
+    await expect(sheet).toBeHidden();
+    await expect(bar.getByRole('button', { name: 'Format' })).toBeVisible();
+
+    // The keyboard leaves under 420 px: one row holds every button, so nothing covers the note.
+    await page.setViewportSize({ width: MINI.height, height: 380 });
+    await expect(bar.getByRole('button', { name: 'Format' })).toHaveCount(0);
+    await expect(bar.getByRole('button', { name: 'Body' })).toHaveAttribute('aria-pressed', 'true');
+    await bar.getByRole('button', { name: 'Subheading' }).tap();
+    await expect(bar.getByRole('button', { name: 'Subheading' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(editor(page)).toBeFocused();
+    await expect(bar.getByRole('button', { name: 'Bold' })).toBeAttached();
+    expect((await bar.boundingBox())!.height).toBeLessThan(60);
+    await bar.getByRole('button', { name: 'Hide Keyboard' }).tap();
+    await expect(editor(page)).not.toBeFocused();
+    await expect(bar).toBeHidden();
+  });
 });

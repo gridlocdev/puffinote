@@ -42,7 +42,7 @@ import type { ImportFile } from '../notebook/importFiles.ts';
 import type { ConfirmOptions, PromptOptions } from './Dialog.tsx';
 import { LayoutPolicy } from './layoutPolicy.ts';
 import { NotebookSession } from './notebookSession.ts';
-import { compact, narrowScreen, phone, portrait, touch, touchScreen } from './touch.ts';
+import { compact, editorFocused, narrowScreen, phone, portrait, touch, touchScreen } from './touch.ts';
 
 /** A row in a context menu; `null` draws a separator. */
 export interface MenuItem {
@@ -348,6 +348,11 @@ export class ShellModel {
     effect(() => {
       void this.activeTab.value;
       this.formatSheet.value = false;
+    });
+    // The sheet stands in for the keyboard: a tap in the note that brings the keyboard back puts the sheet away,
+    // or the two together would cover the note (PRD §6.5).
+    effect(() => {
+      if (editorFocused.value) this.formatSheet.value = false;
     });
     // The preview's offsets belong to the note it was opened from: another note in front closes it.
     effect(() => {

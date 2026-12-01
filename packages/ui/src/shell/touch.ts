@@ -2,7 +2,7 @@
  * Phones and touch screens (PRD §6.5): the phone width, the long press that opens a context menu, and the
  * on-screen keyboard. A mouse or pen never starts a gesture here; it keeps its clicks and right-clicks.
  */
-import { signal, type ReadonlySignal } from '@preact/signals';
+import { computed, signal, type ReadonlySignal } from '@preact/signals';
 import { after } from '../schedule.ts';
 
 /** This narrow or narrower is a phone: the library one screen at a time (PRD §6.5). Matches shell.css. */
@@ -26,6 +26,11 @@ export const LONG_PRESS_MS = 500;
 export const SLOP_PX = 10;
 /** A visual viewport this much shorter than the window means the keyboard is up, not just a browser bar. */
 export const KEYBOARD_MIN_PX = 100;
+/**
+ * Less of the page than this showing (an iPad mini or a phone on its side, with the keyboard up) leaves no room
+ * for the Format sheet and the note, so the keyboard bar holds every format button in one row (PRD §6.5).
+ */
+export const SHORT_PX = 420;
 
 function watch(query: string): ReadonlySignal<boolean> {
   const matches = signal(false);
@@ -155,6 +160,12 @@ export function followLongPress(target: EventTarget = document): () => void {
   };
 }
 
+/** The height of the part of the page still showing, in px, kept by `followKeyboard`. */
+const frameHeight = signal(typeof innerHeight === 'number' ? innerHeight : 1000);
+
+/** True while so little of the page shows that the format buttons fit only as one row (`SHORT_PX`). */
+export const short: ReadonlySignal<boolean> = computed(() => frameHeight.value < SHORT_PX);
+
 export interface Frame {
   /** The height of the part of the page still showing, in px. */
   readonly height: number;
@@ -188,6 +199,7 @@ export function followKeyboard(): () => void {
   const root = document.documentElement;
   const update = () => {
     const frame = frameOf(innerHeight, viewport);
+    frameHeight.value = frame.height;
     root.style.setProperty('--pn-frame-height', `${frame.height}px`);
     root.style.setProperty('--pn-frame-top', `${frame.top}px`);
     if (frame.keyboard) root.dataset.keyboard = '';

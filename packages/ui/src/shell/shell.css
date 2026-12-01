@@ -2349,6 +2349,47 @@ input:disabled {
   border-left: 1px solid var(--pn-border);
 }
 
+/* Every format button in one row that scrolls sideways, when the sheet and the note don't both fit (PRD §6.5). */
+.pn-format-strip {
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.pn-format-strip-scroll {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pn-format-strip-group {
+  display: flex;
+  flex: none;
+}
+
+.pn-format-strip-group + .pn-format-strip-group {
+  margin-left: 6px;
+  padding-left: 6px;
+  border-left: 1px solid var(--pn-border);
+}
+
+.pn-format-strip button {
+  flex: none;
+  border-radius: 22px;
+}
+
+.pn-format-strip button[aria-pressed='true'] {
+  background: var(--pn-accent);
+  color: var(--pn-on-accent);
+}
+
+.pn-format-strip > button {
+  margin-left: 4px;
+  border-left: 1px solid var(--pn-border);
+  border-radius: 0;
+}
+
 /* ----- Phone screens (PhoneLayout.tsx, PRD §6.5) ----- */
 
 .pn-phone-screen {
