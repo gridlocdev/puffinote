@@ -1,8 +1,10 @@
 /**
- * Swipes for the sidebar on an iPad (PRD §6.5): a finger swiped left across the sidebar (or the rail, or the
- * Library's folders and note list) hides it, and one swiped right from the screen's left edge, or across the
- * rail, brings it back. A sidebar tucked away for a note holds a Back entry, so the edge there is Back's: the
- * iOS app's edge swipe and Safari's take it, and this leaves it to them. A phone has its own screens and Back.
+ * Swipes for the sidebar on an iPad (PRD §6.5), as Bear has them: a finger swiped left across the sidebar (or the
+ * rail, the Library's folders and note list, or the note) hides it, and one swiped right across the note or the
+ * rail, or in from the screen's left edge, brings it back. Something under the finger that can still scroll that
+ * way (the tabs, a long line) scrolls instead. A sidebar tucked away for a note holds a Back entry, so the edge
+ * there is Back's: the iOS app's edge swipe and Safari's take it, and this leaves it to them. A phone has its own
+ * screens and Back.
  */
 import type { ShellModel } from './shellModel.ts';
 import { LONG_PRESS_MS, movedPast, phone } from './touch.ts';
@@ -12,8 +14,8 @@ export const SWIPE_PX = 50;
 /** How close to the screen's left edge a swipe starts to bring the sidebar back. */
 export const EDGE_PX = 24;
 
-/** Where a finger came down: on the sidebar, on the rail, or anywhere else. */
-export type SwipeZone = 'sidebar' | 'rail' | 'other';
+/** Where a finger came down: on the sidebar, the rail, the note (its tabs, page and status bar), or anywhere else. */
+export type SwipeZone = 'sidebar' | 'rail' | 'note' | 'other';
 
 export interface SwipeInput {
   /** How far the finger has moved since it came down, in px. */
@@ -26,15 +28,20 @@ export interface SwipeInput {
   readonly shown: boolean;
   /** Whether a picked note tucked it away, so the left edge belongs to Back. */
   readonly tucked: boolean;
+  /** Whether something under the finger can still scroll its content left (a finger moving right) or right. */
+  readonly scrollsLeft?: boolean;
+  readonly scrollsRight?: boolean;
 }
 
 /** What a finger's travel so far does to the sidebar, if anything. */
 export function swipeAction(s: SwipeInput): 'hide' | 'show' | null {
   // Mostly sideways and far enough: a scroll down the tree that drifts is not a swipe.
   if (Math.abs(s.dx) < SWIPE_PX || Math.abs(s.dx) < 2 * Math.abs(s.dy)) return null;
-  if (s.dx < 0) return s.shown && s.zone !== 'other' ? 'hide' : null;
-  if (s.shown) return null;
-  return s.zone === 'rail' || (s.startX <= EDGE_PX && !s.tucked) ? 'show' : null;
+  if (s.dx < 0) return s.shown && s.zone !== 'other' && !s.scrollsRight ? 'hide' : null;
+  if (s.shown || s.scrollsLeft) return null;
+  if (s.zone === 'rail') return 'show';
+  if (s.startX <= EDGE_PX) return s.tucked ? null : 'show';
+  return s.zone === 'note' ? 'show' : null;
 }
 
 /** What a finger landing on `el` would drag or type in instead of swiping. */
@@ -42,19 +49,48 @@ const NOT_A_SWIPE = 'input, textarea, select, [contenteditable="true"], .pn-resi
 
 function zoneOf(el: Element): SwipeZone {
   if (el.closest('.pn-sidebar, .pn-library, .pn-notes')) return 'sidebar';
-  return el.closest('.pn-rail') ? 'rail' : 'other';
+  if (el.closest('.pn-rail')) return 'rail';
+  return el.closest('.pn-shell-main') ? 'note' : 'other';
+}
+
+/** Which ways something from `el` up can still scroll sideways, so a swipe there scrolls it instead. */
+function sideScroll(el: Element): { scrollsLeft: boolean; scrollsRight: boolean } {
+  let scrollsLeft = false;
+  let scrollsRight = false;
+  for (let at: Element | null = el; at; at = at.parentElement) {
+    if (at.scrollWidth <= at.clientWidth + 1) continue;
+    const overflow = getComputedStyle(at).overflowX;
+    if (overflow !== 'auto' && overflow !== 'scroll') continue;
+    if (at.scrollLeft > 0) scrollsLeft = true;
+    if (at.scrollLeft + at.clientWidth < at.scrollWidth - 1) scrollsRight = true;
+  }
+  return { scrollsLeft, scrollsRight };
 }
 
 /** Starts the sidebar's swipes on this page. Returns a function that stops. */
 export function followSidebarSwipe(model: ShellModel, target: EventTarget = document): () => void {
-  let start: { x: number; y: number; at: number; zone: SwipeZone; moved: boolean } | null = null;
+  let start: {
+    x: number;
+    y: number;
+    at: number;
+    zone: SwipeZone;
+    scroll: { scrollsLeft: boolean; scrollsRight: boolean };
+    moved: boolean;
+  } | null = null;
 
   const down = (e: Event) => {
     const t = e as TouchEvent;
     start = null;
     if (t.touches.length !== 1 || !(t.target instanceof Element) || t.target.closest(NOT_A_SWIPE)) return;
     const touch = t.touches[0]!;
-    start = { x: touch.clientX, y: touch.clientY, at: e.timeStamp, zone: zoneOf(t.target), moved: false };
+    start = {
+      x: touch.clientX,
+      y: touch.clientY,
+      at: e.timeStamp,
+      zone: zoneOf(t.target),
+      scroll: sideScroll(t.target),
+      moved: false,
+    };
   };
   const move = (e: Event) => {
     const t = e as TouchEvent;
@@ -78,6 +114,7 @@ export function followSidebarSwipe(model: ShellModel, target: EventTarget = docu
       zone: start.zone,
       shown: model.panelShown(nb),
       tucked: model.tuckedAway.peek(),
+      ...start.scroll,
     });
     if (!action) return;
     start = null;

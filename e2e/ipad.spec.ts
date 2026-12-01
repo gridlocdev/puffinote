@@ -57,7 +57,7 @@ test.describe('On an iPad', () => {
     await expect(files(page)).toBeHidden();
   });
 
-  test('a swipe left across the sidebar hides it, and one right from the left edge or across the rail brings it back', async ({
+  test('a swipe left across the sidebar or the note hides it, and one right across the note, the rail or from the left edge brings it back', async ({
     page,
   }) => {
     await page.setViewportSize(IPAD_13);
@@ -75,6 +75,12 @@ test.describe('On an iPad', () => {
     // A scroll that drifts sideways is not a swipe.
     await swipe(page, { x: box.x + box.width - 20, y }, { x: box.x + box.width - 80, y: y + 200 });
     await expect(tree).toBeVisible();
+    // Across the note, as Bear has it: left hides, right brings it back.
+    const note = (await page.locator('.pn-editor').boundingBox())!;
+    await swipe(page, { x: note.x + 400, y }, { x: note.x + 100, y });
+    await expect(tree).toBeHidden();
+    await swipe(page, { x: note.x + 100, y }, { x: note.x + 400, y });
+    await expect(tree).toBeVisible();
 
     // Upright on a smaller iPad the picked note tucks it away, and the edge is Back's; across the rail brings it
     // back, and a swipe left tucks it again for Back to undo.
@@ -85,6 +91,10 @@ test.describe('On an iPad', () => {
     await swipe(page, { x: rail.x + 10, y }, { x: rail.x + 200, y });
     await expect(tree).toBeVisible();
     await swipe(page, { x: box.x + box.width - 20, y }, { x: box.x + 20, y });
+    await expect(tree).toBeHidden();
+    await swipe(page, { x: 300, y }, { x: 600, y });
+    await expect(tree).toBeVisible();
+    await swipe(page, { x: 600, y }, { x: 300, y });
     await expect(tree).toBeHidden();
     await page.goBack();
     await expect(tree).toBeVisible();
