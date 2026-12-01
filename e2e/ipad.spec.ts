@@ -211,4 +211,50 @@ test.describe('On an iPad', () => {
     await expect(editor(page)).not.toBeFocused();
     await expect(bar).toBeHidden();
   });
+
+  test('a finger dragged along the tabs leaves the sidebar alone', async ({ page }) => {
+    await page.setViewportSize(IPAD_13);
+    const tree = files(page);
+    await tree.getByRole('treeitem', { name: /^Welcome/ }).tap();
+    await tree.getByRole('treeitem', { name: /^Empty/ }).tap();
+    const tabs = page.getByRole('tablist', { name: 'Open notes' }).getByRole('tab');
+    // A tab drags to a new place in the strip, so neither way is a swipe for the sidebar.
+    const from = (await tabs.nth(1).boundingBox())!;
+    const y = from.y + from.height / 2;
+    await swipe(page, { x: from.x + from.width / 2, y }, { x: from.x - 150, y });
+    await expect(tree).toBeVisible();
+    await page.getByRole('button', { name: 'Toggle Sidebar' }).tap();
+    await expect(tree).toBeHidden();
+    const first = (await tabs.nth(0).boundingBox())!;
+    await swipe(page, { x: first.x + first.width / 2, y }, { x: first.x + first.width / 2 + 150, y });
+    await expect(tree).toBeHidden();
+  });
+
+  test('a finger on the caret or the selection moves it and leaves the sidebar alone', async ({ page }) => {
+    await page.setViewportSize(IPAD_13);
+    const tree = files(page);
+    await tree.getByRole('treeitem', { name: /^Welcome/ }).tap();
+    await page
+      .getByRole('main')
+      .getByText(/for the browser tests/)
+      .tap();
+    await expect(editor(page)).toBeFocused();
+    const caret = (await page.locator('.pn-shell-main .pn-caret').boundingBox())!;
+    const y = caret.y + caret.height / 2;
+    await swipe(page, { x: caret.x, y }, { x: caret.x - 200, y });
+    await expect(tree).toBeVisible();
+
+    // A selection: a finger on it drags its ends.
+    await page.keyboard.press('Shift+End');
+    const rect = (await page.locator('.pn-shell-main .pn-selection-rect').first().boundingBox())!;
+    const ry = rect.y + rect.height / 2;
+    await swipe(page, { x: rect.x + rect.width - 10, y: ry }, { x: rect.x + rect.width - 210, y: ry });
+    await expect(tree).toBeVisible();
+
+    // Away from both, a swipe across the note still hides the sidebar.
+    const note = (await page.locator('.pn-editor').boundingBox())!;
+    const far = note.y + note.height - 100;
+    await swipe(page, { x: note.x + 400, y: far }, { x: note.x + 100, y: far });
+    await expect(tree).toBeHidden();
+  });
 });

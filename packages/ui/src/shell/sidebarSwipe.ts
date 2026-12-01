@@ -2,12 +2,13 @@
  * Swipes for the sidebar on an iPad (PRD §6.5), as Bear has them: a finger swiped left across the sidebar (or the
  * rail, the Library's folders and note list, or the note) hides it, and one swiped right across the note or the
  * rail, or in from the screen's left edge, brings it back. Something under the finger that can still scroll that
- * way (the tabs, a long line) scrolls instead. A sidebar tucked away for a note holds a Back entry, so the edge
+ * way (a long line) scrolls instead, a finger on a tab drags the tab, and one on the caret or the selection
+ * moves it. A sidebar tucked away for a note holds a Back entry, so the edge
  * there is Back's: the iOS app's edge swipe and Safari's take it, and this leaves it to them. A phone has its own
  * screens and Back.
  */
 import type { ShellModel } from './shellModel.ts';
-import { LONG_PRESS_MS, movedPast, phone } from './touch.ts';
+import { editorFocused, LONG_PRESS_MS, movedPast, phone } from './touch.ts';
 
 /** How far a finger travels sideways before it is a swipe. */
 export const SWIPE_PX = 50;
@@ -44,8 +45,33 @@ export function swipeAction(s: SwipeInput): 'hide' | 'show' | null {
   return s.zone === 'note' ? 'show' : null;
 }
 
-/** What a finger landing on `el` would drag or type in instead of swiping. */
-const NOT_A_SWIPE = 'input, textarea, select, [contenteditable="true"], .pn-resizer';
+/** What a finger landing on `el` would drag or type in instead of swiping: a tab drags to a new place in the strip. */
+const NOT_A_SWIPE = 'input, textarea, select, [contenteditable="true"], .pn-resizer, [role="tab"]';
+
+/** How far from the caret or the selection a finger still lands on it: iOS grabs either within about a finger's width. */
+export const CARET_REACH_PX = 22;
+
+/**
+ * Whether a finger at (x, y) lands on the note's caret or selection while it has the keyboard: iOS drags the caret
+ * or a selection handle from there, not the sidebar.
+ */
+function onCaretOrSelection(x: number, y: number): boolean {
+  if (!editorFocused.peek()) return false;
+  const marks = document.querySelectorAll('.pn-shell-main .pn-caret, .pn-shell-main .pn-selection-rect');
+  for (const mark of marks) {
+    const r = mark.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) continue;
+    if (
+      x >= r.left - CARET_REACH_PX &&
+      x <= r.right + CARET_REACH_PX &&
+      y >= r.top - CARET_REACH_PX &&
+      y <= r.bottom + CARET_REACH_PX
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 function zoneOf(el: Element): SwipeZone {
   if (el.closest('.pn-sidebar, .pn-library, .pn-notes')) return 'sidebar';
@@ -83,6 +109,7 @@ export function followSidebarSwipe(model: ShellModel, target: EventTarget = docu
     start = null;
     if (t.touches.length !== 1 || !(t.target instanceof Element) || t.target.closest(NOT_A_SWIPE)) return;
     const touch = t.touches[0]!;
+    if (onCaretOrSelection(touch.clientX, touch.clientY)) return;
     start = {
       x: touch.clientX,
       y: touch.clientY,

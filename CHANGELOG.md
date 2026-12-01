@@ -23,6 +23,7 @@
 - Typing fast on an iPhone no longer drops letters.
 - On an iPad the app no longer runs under the status bar and the home indicator.
 - A menu opened near the right edge of a touch screen stays on screen, and turning an iPad closes an open menu instead of leaving it at its old spot.
+- On an iPad, dragging a tab to a new place, or the caret or the ends of a selection, no longer hides or shows the sidebar.
 
 ## 1.1.0
 
