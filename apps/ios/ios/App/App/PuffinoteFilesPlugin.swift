@@ -255,14 +255,15 @@ public class PuffinoteFilesPlugin: CAPPlugin, CAPBridgedPlugin, UIDocumentPicker
     /// Reports changes inside the folder that other apps make (the Files app, a sync provider) as `changed`
     /// events; no path stops watching.
     @objc func watch(_ call: CAPPluginCall) {
-        queue.async {
+        queue.async { [self] in
             if let old = self.presenter { NSFileCoordinator.removeFilePresenter(old) }
             self.presenter = nil
             guard let path = call.getString("path") else { return call.resolve() }
             do {
                 let url = try self.confined(path)
-                let presenter = FolderPresenter(url) { [unowned self] changed in
-                    self.notifyListeners("changed", data: ["paths": changed.map(\.path)])
+                // Weak: the presenter's queue may report a change after the plugin is gone.
+                let presenter = FolderPresenter(url) { [weak self] changed in
+                    self?.notifyListeners("changed", data: ["paths": changed.map(\.path)])
                 }
                 NSFileCoordinator.addFilePresenter(presenter)
                 self.presenter = presenter
