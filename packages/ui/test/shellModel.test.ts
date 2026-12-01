@@ -942,37 +942,50 @@ describe('ShellModel notebook menu (PRD §6)', () => {
 });
 
 describe('ShellModel narrow screens (PRD §6)', () => {
-  it('tucks the rail panel away for the note without hiding the sidebar the notebook keeps', async () => {
+  it('steps through the phone screens: a list, a note, and back', async () => {
     vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(max-width: 640px)' }));
     try {
-      const nb = await Notebook.open(new MemoryStore('N', { 'a.md': '' }), { prefs: memoryPrefs() });
+      const nb = await Notebook.open(new MemoryStore('N', { 'a.md': '# A', 'd/b.md': '' }), {
+        prefs: memoryPrefs({ autoSave: false }),
+      });
       const m = new ShellModel();
       m.session.set(nb);
-      expect(m.panelShown(nb)).toBe(true);
-      m.focusEditor();
-      expect(m.panelShown(nb)).toBe(false);
-      expect(nb.sidebarCollapsed.value).toBe(false);
-      expect(m.menuCatalog.get('view.sidebar.files')?.active?.()).toBe(false);
-      m.showPanel('files');
-      expect(m.panelShown(nb)).toBe(true);
-      m.focusEditor();
-      m.toggleSidebar();
-      expect(m.panelShown(nb)).toBe(true);
-      m.toggleSidebar();
-      expect(nb.sidebarCollapsed.value).toBe(true);
+      // A notebook opens on its note list.
+      expect(m.phoneView.value).toBe('notes');
+      m.phoneBack();
+      expect(m.phoneView.value).toBe('folders');
+      m.showScope('folder:d');
+      expect(nb.scope.value).toBe('folder:d');
+      expect(m.phoneView.value).toBe('notes');
+      await m.openFile('a.md');
+      expect(m.phoneView.value).toBe('note');
+      m.phoneBack();
+      expect(m.phoneView.value).toBe('notes');
+      // The note list keeps the note open; picking it again shows it.
+      await m.openFile('a.md');
+      expect(m.phoneView.value).toBe('note');
+      // With the note closed, its screen is gone: the list is in front.
+      await m.closeTab(nb.active.peek()!);
+      expect(m.phoneView.value).toBe('notes');
+      // Opening another notebook starts on its list again.
+      m.phoneBack();
+      m.session.set(nb);
+      expect(m.phoneView.value).toBe('notes');
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
-  it('leaves the panel be on a wide screen', async () => {
+  it('leaves the panel and the screens be on a wide screen', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     try {
       const nb = await Notebook.open(new MemoryStore('N', { 'a.md': '' }), { prefs: memoryPrefs() });
       const m = new ShellModel();
       m.session.set(nb);
+      await m.openFile('a.md');
       m.focusEditor();
       expect(m.panelShown(nb)).toBe(true);
+      expect(m.phoneScreen.value).toBe('notes');
     } finally {
       vi.unstubAllGlobals();
     }

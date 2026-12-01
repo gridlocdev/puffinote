@@ -1,6 +1,6 @@
 // A phone: a 390 px touch screen, as an iPhone shows the app (PRD §6.5). Every test sits in a test.describe
 // named after its docs/features.md heading, so the feature map test finds it.
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { editor, expect, openApp, test, waitForApp } from './fixtures.ts';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -8,10 +8,10 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 /** How long a finger rests for a long press, past the app's 500 ms. */
 const HOLD_MS = 700;
 
-/** Hold a finger on `name`'s tab, then lift it. */
-async function holdTab(page: Page, name: string): Promise<void> {
-  const box = await page.getByRole('tab', { name }).boundingBox();
-  if (!box) throw new Error(`no ${name} tab`);
+/** Hold a finger on `target`, then lift it. */
+async function hold(page: Page, target: Locator): Promise<void> {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('nothing to hold');
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
@@ -19,8 +19,17 @@ async function holdTab(page: Page, name: string): Promise<void> {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-const files = (page: Page) => page.getByRole('tree');
 const menu = (page: Page) => page.getByRole('menu');
+/** The note list on the screen in front. */
+const notes = (page: Page) => page.getByRole('listbox');
+const folders = (page: Page) => page.getByRole('navigation', { name: 'Library' });
+/** The note's card in the list, by its title. */
+const card = (page: Page, title: string) => notes(page).getByRole('option').filter({ hasText: title });
+
+async function openNote(page: Page, title: string): Promise<void> {
+  await card(page, title).tap();
+  await expect(page.getByRole('button', { name: 'Note Actions' })).toBeVisible();
+}
 
 test.describe('On a phone', () => {
   test.beforeEach(async ({ seed, page }) => {
@@ -28,29 +37,52 @@ test.describe('On a phone', () => {
     await openApp(page);
   });
 
-  test('the panel is a drawer that a note puts away and Back closes', async ({ page }) => {
-    await expect(files(page)).toBeVisible();
-    await files(page).getByText('Welcome').tap();
-    await expect(page.getByRole('tab', { name: /Welcome/, selected: true })).toBeVisible();
-    await expect(files(page)).toBeHidden();
-    // Text sized for a phone: the note at 18 px, the app's own text at 16 px.
+  test('the folders, a folder’s notes and a note are screens that ‹ and Back step through', async ({
+    page,
+  }) => {
+    // The app starts on the note list, with no panels, tabs or rail.
+    await expect(notes(page)).toBeVisible();
+    await expect(page.getByRole('tablist')).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Panels' })).toBeHidden();
+    await openNote(page, 'Welcome');
+    await expect(notes(page)).toBeHidden();
+    // Text sized for a phone: the note at 18 px.
     await expect(page.locator('.pn-editor')).toHaveCSS('font-size', '18px');
-    await expect(page.getByRole('tab', { name: /Welcome/ })).toHaveCSS('font-size', '16px');
-    await page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: 'Files' }).tap();
-    await expect(files(page)).toBeVisible();
+    await page.getByRole('button', { name: /^Back to / }).tap();
+    await expect(notes(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Back to Folders' }).tap();
+    // The app's own text at 16 px.
+    await expect(folders(page).getByRole('button', { name: 'All notes' })).toHaveCSS('font-size', '16px');
+    await folders(page).getByRole('button', { name: 'Trips' }).tap();
+    await expect(page.getByRole('heading', { name: 'Trips' })).toBeVisible();
+    await openNote(page, 'Packing list');
+    // Back (the edge swipe in the iOS app) steps back the same way.
     await page.goBack();
-    await expect(files(page)).toBeHidden();
-    await expect(page.getByRole('tab', { name: /Welcome/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Trips' })).toBeVisible();
+    await page.goBack();
+    await expect(folders(page)).toBeVisible();
+  });
+
+  test('the filter box finds a note by its text', async ({ page }) => {
+    await page.getByRole('searchbox', { name: 'Filter notes by name or text' }).fill('ferns');
+    await expect(card(page, 'Welcome')).toBeVisible();
+    await expect(card(page, 'Empty')).toBeHidden();
+  });
+
+  test('the Outline jumps to a heading and goes away', async ({ page }) => {
+    await openNote(page, 'Welcome');
+    await page.getByRole('button', { name: 'Outline' }).tap();
+    const outline = page.getByRole('dialog', { name: 'Outline' });
+    await outline.getByText('Today').tap();
+    await expect(outline).toBeHidden();
   });
 
   test('Note Actions chooses the view, and the status bar shows no details', async ({ page }) => {
-    await files(page).getByText('Welcome').tap();
+    await openNote(page, 'Welcome');
     await expect(page.getByRole('group', { name: 'View' })).toBeHidden();
     await expect(page.getByRole('main').getByText(/Ln \d+/)).toBeHidden();
     const marked = page.getByRole('main').getByText('**made up**');
     await expect(marked).toBeHidden();
-    // The keyboard's Done button puts it away.
-    await editor(page).blur();
     await page.getByRole('button', { name: 'Note Actions' }).tap();
     await expect(menu(page).getByRole('menuitemradio', { name: 'Rich' })).toHaveAttribute(
       'aria-checked',
@@ -63,21 +95,19 @@ test.describe('On a phone', () => {
     await expect(editor(page)).not.toBeFocused();
   });
 
-  test('a long press on a tab opens its menu, and Back closes it', async ({ page }) => {
-    await files(page).getByText('Welcome').tap();
-    await holdTab(page, 'Welcome');
-    await expect(menu(page).getByRole('menuitem', { name: 'Pin Tab' })).toBeVisible();
+  test('a long press on a note in the list opens its menu, and Back closes it', async ({ page }) => {
+    await hold(page, card(page, 'Welcome'));
+    await expect(menu(page).getByRole('menuitem', { name: /Rename/ })).toBeVisible();
     await page.goBack();
     await expect(menu(page)).toBeHidden();
-    await expect(page.getByRole('tab', { name: /Welcome/ })).toBeVisible();
+    await expect(notes(page)).toBeVisible();
   });
 
   test('the keyboard bar inserts a table, and Aa formats from a sheet in the keyboard’s place', async ({
     page,
   }) => {
-    await files(page).getByText('Welcome').tap();
     // Opening a note leaves the keyboard down; a tap in the note raises it.
-    await expect(page.getByRole('tab', { name: /Welcome/, selected: true })).toBeVisible();
+    await openNote(page, 'Welcome');
     await expect(editor(page)).not.toBeFocused();
     await page.getByRole('main').getByText('A quote to end on.').tap();
     await expect(editor(page)).toBeFocused();
@@ -99,9 +129,10 @@ test.describe('On a phone', () => {
     await expect(sheet.getByRole('button', { name: 'Subheading' })).toHaveAttribute('aria-pressed', 'true');
     await expect(editor(page)).not.toBeFocused();
 
-    // Back puts the sheet away; ✕ brings the keyboard back.
+    // Back puts the sheet away, and leaves the note in front; ✕ brings the keyboard back.
     await page.goBack();
     await expect(sheet).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Note Actions' })).toBeVisible();
     await editor(page).focus();
     await bar.getByRole('button', { name: 'Format' }).tap();
     await sheet.getByRole('button', { name: 'Close' }).tap();
@@ -117,23 +148,16 @@ test.describe('On a phone', () => {
     await expect(bar).toBeHidden();
   });
 
-  test('the app starts on Files, and Search takes the keyboard only when picked', async ({ page }) => {
-    const rail = page.getByRole('navigation', { name: 'Panels' });
-    await rail.getByRole('button', { name: 'Search' }).tap();
-    const box = page.getByRole('searchbox');
-    await expect(box).toBeFocused();
-    // Let the notebook keep Search as its panel, then start again.
-    await page.waitForTimeout(1000);
-    await openApp(page);
-    await expect(files(page)).toBeVisible();
-    await expect(box).toBeHidden();
+  test('New Note opens the new note, ready to type in', async ({ page }) => {
+    await page.getByRole('button', { name: 'New Note' }).tap();
+    await page.getByRole('dialog', { name: 'New Note' }).getByRole('button', { name: 'Create' }).tap();
+    await expect(page.getByRole('button', { name: 'Note Actions' })).toBeVisible();
+    await expect(editor(page)).toBeFocused();
   });
 
   test('Close Notebook shows the welcome screen, which the next start keeps', async ({ page }) => {
-    await page
-      .getByRole('navigation', { name: 'Panels' })
-      .getByRole('button', { name: /Recent Notebooks/ })
-      .tap();
+    await page.getByRole('button', { name: 'Back to Folders' }).tap();
+    await page.getByRole('button', { name: /Recent Notebooks/ }).tap();
     await menu(page).getByRole('menuitem', { name: 'Close Notebook' }).tap();
     const pick = page.getByRole('button', { name: /^Open “/ });
     await expect(pick).toBeVisible();
@@ -145,11 +169,12 @@ test.describe('On a phone', () => {
     await waitForApp(page);
     await page.reload();
     await waitForApp(page);
-    await expect(files(page)).toBeVisible();
+    await expect(notes(page)).toBeVisible();
   });
 
   test('the Commands button opens the command menu', async ({ page }) => {
-    await page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: 'Commands' }).tap();
+    await page.getByRole('button', { name: 'Back to Folders' }).tap();
+    await page.getByRole('button', { name: 'Commands' }).tap();
     await expect(page.getByRole('dialog', { name: 'Command menu' })).toBeVisible();
   });
 });

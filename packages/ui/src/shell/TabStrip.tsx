@@ -194,19 +194,6 @@ export function TabStrip({ model, nb }: { readonly model: ShellModel; readonly n
       <div class="pn-tabs-scroll" role="presentation" ref={ref}>
         {tabs.filter((t) => !t.pinned.value).map(render)}
       </div>
-      {active && (
-        <button
-          class="pn-tab-actions pn-phone-only"
-          aria-label="Note Actions"
-          title="Note Actions"
-          onClick={(e) => {
-            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            model.openNoteMenu(active, { x: r.right, y: r.bottom });
-          }}
-        >
-          <Icon name="ellipsis" />
-        </button>
-      )}
       {drag && (
         <div class="pn-drag-ghost" style={{ transform: `translate(${drag.x + 12}px, ${drag.y + 8}px)` }}>
           {drag.tabs.length === 1 ? drag.tabs[0]!.name : `${drag.tabs.length} tabs`}

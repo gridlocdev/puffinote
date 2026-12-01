@@ -425,25 +425,6 @@
   flex: 1;
 }
 
-/* The note's actions on a phone (PRD §6.5): the ⋯ at the end of the strip, where Notes on iPhone keeps them. */
-.pn-tab-actions {
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--pn-muted);
-}
-
-.pn-tab-actions:active {
-  background: var(--pn-line-soft);
-}
-
 .pn-tab {
   display: flex;
   align-items: center;
@@ -2048,14 +2029,9 @@ input:disabled {
   overscroll-behavior: contain;
 }
 
-.pn-phone-only,
-.pn-scrim {
-  display: none !important;
-}
-
 /*
  * A finger: the app fills the part of the screen the on-screen keyboard leaves (`--pn-frame-*`, kept by
- * touch.ts), and since it is transformed, fixed things (sheets, the drawer) place themselves in that part too.
+ * touch.ts), and since it is transformed, fixed things (sheets) place themselves in that part too.
  * Targets are 44 px, fields 16 px (iOS zooms into a smaller one), and long-pressed rows show no callout.
  */
 @media (pointer: coarse) {
@@ -2147,23 +2123,16 @@ input:disabled {
 }
 
 /*
- * A phone (touch.ts's PHONE_QUERY): the rail is a bar along the bottom, by the thumb; the panel is a drawer over
- * the note that a tap beside it puts away; dialogs and menus are sheets from the bottom, and the command menu a
- * sheet from the top, clear of the keyboard. The edges keep clear of the notch and the home indicator.
+ * A phone (touch.ts's PHONE_QUERY): one screen at a time, as Notes on iPhone has them (PhoneLayout.tsx): the
+ * folders, a folder's notes, a note, each with a header of its own. Dialogs and menus are sheets from the bottom,
+ * and the command menu a sheet from the top, clear of the keyboard. The edges keep clear of the notch and the
+ * home indicator.
  */
 @media (max-width: 640px) {
-  .pn-shell {
-    --pn-bar-height: calc(52px + env(safe-area-inset-bottom));
-  }
-
-  .pn-phone-only {
-    display: flex !important;
-  }
-
-  .pn-layout-rail {
+  .pn-layout-phone {
     flex-direction: column;
-    gap: 0;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+    background: var(--pn-chrome-bg);
   }
 
   .pn-shell-welcome {
@@ -2176,83 +2145,8 @@ input:disabled {
     padding-inline: max(18px, env(safe-area-inset-left)) max(18px, env(safe-area-inset-right));
   }
 
-  .pn-layout-rail .pn-shell-main {
-    order: 1;
-    flex: 1;
-    min-height: 0;
-    border-width: 0 0 1px;
-    border-radius: 0;
-  }
-
-  .pn-rail {
-    order: 2;
-    flex-direction: row;
-    justify-content: space-around;
-    gap: 0;
-    width: auto;
-    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-    background: var(--pn-nav-bg);
-  }
-
-  .pn-rail-gap,
-  .pn-rail-toggle {
-    display: none;
-  }
-
-  .pn-rail-notebook {
-    width: 40px;
-    height: 40px;
-    margin: 2px 4px;
-  }
-
-  .pn-rail-button {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: 56px;
-    height: 44px;
-  }
-
-  .pn-layout-rail .pn-scrim {
-    display: block !important;
-    position: fixed;
-    inset: 0 0 var(--pn-bar-height);
-    z-index: 19;
-    background: var(--pn-backdrop);
-  }
-
-  .pn-layout-rail .pn-sidebar {
-    position: fixed;
-    top: 0;
-    bottom: var(--pn-bar-height);
-    left: 0;
-    z-index: 20;
-    width: min(85vw, 360px) !important;
-    box-sizing: border-box;
-    padding-top: calc(6px + env(safe-area-inset-top));
-    padding-left: calc(8px + env(safe-area-inset-left));
-    border-width: 0 1px 1px 0;
-    border-radius: 0 12px 12px 0;
-    box-shadow: var(--pn-shadow);
-  }
-
   .pn-resizer {
     display: none;
-  }
-
-  :root[data-keyboard] .pn-rail {
-    display: none;
-  }
-
-  .pn-library {
-    display: none;
-  }
-
-  .pn-notes {
-    position: absolute;
-    inset: 0 auto 0 0;
-    z-index: 20;
-    max-width: 85vw;
-    box-shadow: var(--pn-shadow);
   }
 
   .pn-backdrop {
@@ -2432,6 +2326,162 @@ input:disabled {
   border-left: 1px solid var(--pn-border);
 }
 
-.pn-shell:has(.pn-format-sheet) .pn-rail {
-  display: none;
+/* ----- Phone screens (PhoneLayout.tsx, PRD §6.5) ----- */
+
+.pn-phone-screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  animation: pn-phone-in 0.22s ease-out;
+}
+
+@keyframes pn-phone-in {
+  from {
+    opacity: 0.4;
+    transform: translateX(24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pn-phone-screen {
+    animation: none;
+  }
+}
+
+.pn-phone-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 2px;
+  min-height: 48px;
+  padding: 2px 4px;
+}
+
+.pn-shell .pn-phone-back,
+.pn-shell .pn-phone-notebook {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 44px;
+  margin-right: auto;
+  padding: 0 10px 0 2px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--pn-accent);
+  font-size: 17px;
+}
+
+.pn-shell .pn-phone-notebook {
+  gap: 6px;
+  padding-left: 12px;
+  color: var(--pn-text-strong);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.pn-phone-back-label,
+.pn-phone-notebook-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pn-phone-back .pn-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.pn-phone-notebook .pn-icon {
+  color: var(--pn-dim);
+}
+
+.pn-phone-back .pn-icon svg,
+.pn-phone-notebook .pn-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.pn-shell .pn-phone-head .pn-icon-button {
+  color: var(--pn-accent);
+}
+
+.pn-phone-back:active,
+.pn-phone-notebook:active {
+  background: var(--pn-line-soft);
+}
+
+/* The note's header sits on the note's own paper. */
+.pn-phone-note .pn-phone-head {
+  background: var(--pn-bg);
+}
+
+/* The library and the note list fill their screens, with rows sized for a finger. */
+.pn-phone-screen > .pn-library,
+.pn-phone-screen > .pn-notes {
+  flex: 1;
+  width: auto;
+  min-height: 0;
+  border: 0;
+  background: var(--pn-chrome-bg);
+}
+
+.pn-phone-screen > .pn-library {
+  padding: 4px max(12px, env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));
+}
+
+.pn-phone-screen .pn-lib-item {
+  height: 48px;
+  gap: 14px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+
+.pn-phone-screen .pn-lib-label {
+  padding-top: 12px;
+  font-size: 13px;
+}
+
+.pn-phone-screen .pn-notes-head {
+  padding: 0 8px 10px 16px;
+}
+
+.pn-phone-screen .pn-notes-title {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.pn-phone-screen .pn-notes-sub {
+  font-size: 14px;
+}
+
+.pn-phone-screen .pn-notes-head .pn-icon-button {
+  width: 44px;
+  height: 44px;
+  color: var(--pn-accent);
+}
+
+.pn-phone-screen .pn-notes-filter {
+  height: 40px;
+  margin: 0 16px 10px;
+  border-radius: 10px;
+}
+
+.pn-phone-screen .pn-notes-list {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.pn-phone-note .pn-shell-main {
+  flex: 1;
+  min-height: 0;
+}
+
+/* The outline is a sheet under the header, full width. */
+.pn-phone-note .pn-popover {
+  top: 0;
+  right: 8px;
+  left: 8px;
+  width: auto;
+  max-height: 60%;
 }

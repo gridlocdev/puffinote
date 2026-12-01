@@ -5,7 +5,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals';
 import { after } from '../schedule.ts';
 
-/** Narrower than this is a phone: the rail is a bar along the bottom and the panel a drawer. Matches shell.css. */
+/** This narrow or narrower is a phone: the library one screen at a time (PRD §6.5). Matches shell.css. */
 export const PHONE_QUERY = '(max-width: 640px)';
 /** A screen worked with a finger, with no mouse or trackpad: a phone or an iPad on its own. */
 export const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';

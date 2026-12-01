@@ -11,7 +11,7 @@ import type { EditorState } from '../editor/editorState.ts';
 import { embedRefName, isPictureToken, pictureWithUrlAt, type PictureAt } from '../editor/reveal.ts';
 import { onlyPicture } from '../editor/copy.ts';
 import { findAll, matchAt, matchFrom, replaceAllEdit, type TextRange } from '../editor/find.ts';
-import { sidebarPanels, type Notebook, type SidebarPanel } from '../notebook/notebook.ts';
+import { sidebarPanels, type LibraryScope, type Notebook, type SidebarPanel } from '../notebook/notebook.ts';
 import type { Tab } from '../notebook/tab.ts';
 import { folderOf } from '../notebook/library.ts';
 import { headingFor, parseLinkHref, resolveNoteLink } from '../notebook/noteLinks.ts';
@@ -66,6 +66,9 @@ export interface RecentNotebook {
   /** The notebook open now. */
   readonly current: boolean;
 }
+
+/** A phone's screens, one in front at a time (PRD §6.5): the folders, a folder's notes, then a note. */
+export type PhoneScreen = 'folders' | 'notes' | 'note';
 
 export type Overlay =
   | { readonly kind: 'commands' }
@@ -205,12 +208,10 @@ export class ShellModel {
       this.findQuery.value = null;
       this.replaceOpen.value = false;
     },
-    entered: (nb) => {
+    entered: () => {
       this.layoutPolicy.tabBarOverride.value = null;
-      // A phone opens on the notes, not on a search left open on the desktop (PRD §6.5).
-      if (nb && narrowScreen() && (nb.panel.peek() === 'search' || nb.panel.peek() === 'filter')) {
-        nb.panel.value = 'files';
-      }
+      // A phone opens a notebook on its note list (PRD §6.5).
+      this.phoneScreen.value = 'notes';
     },
     confirmDiscardAll: () => this.confirmDiscardAll(),
   });
@@ -267,8 +268,13 @@ export class ShellModel {
   /** The window's layout (PRD §6), its tab strip, and the Library layout's one note at a time. */
   readonly layoutPolicy = new LayoutPolicy(this.notebook);
   readonly layout = this.layoutPolicy.layout;
-  /** The rail's panel stepped aside for the note on a narrow screen (`focusEditor`); never saved. */
-  readonly panelTucked = signal(false);
+  /** The phone's screen in front, as the user left it (PRD §6.5); never saved. See `phoneView`. */
+  readonly phoneScreen = signal<PhoneScreen>('notes');
+  /** The phone's screen as drawn: the note screen with no note open is the note list. */
+  readonly phoneView = computed<PhoneScreen>(() => {
+    const screen = this.phoneScreen.value;
+    return screen === 'note' && !this.notebook.value?.active.value ? 'notes' : screen;
+  });
   readonly showTabBar = this.layoutPolicy.showTabBar;
   /** Whether the find bar has text: Find Next and Previous follow this, not every letter typed. */
   private readonly hasFindText = computed(() => !!this.findQuery.value);
@@ -295,7 +301,6 @@ export class ShellModel {
       nb?.sidebarCollapsed.value,
       nb?.history.undoable.value,
       nb?.history.redoable.value,
-      this.panelTucked.value,
       this.zoom.value,
       this.hasFindText.value,
       this.replaceOpen.value,
@@ -530,13 +535,13 @@ export class ShellModel {
   showNote(): void {
     // A finger, not just a narrow window: a narrow desktop window still has a keyboard.
     if (!touch.peek()) return this.focusEditor();
-    if (this.layout.peek() === 'rail' && narrowScreen()) this.panelTucked.value = true;
+    if (narrowScreen()) this.phoneScreen.value = 'note';
     (globalThis.document?.activeElement as HTMLElement | null)?.blur();
   }
 
   focusEditor(): void {
-    // On a narrow screen the rail's panel floats over the note, so it steps aside when the note takes the keyboard.
-    if (this.layout.peek() === 'rail' && narrowScreen()) this.panelTucked.value = true;
+    // On a phone the note is a screen of its own, so it comes in front to take the keyboard.
+    if (narrowScreen()) this.phoneScreen.value = 'note';
     after(0, () => {
       if (this.overlay.peek()) return;
       globalThis.document?.querySelector<HTMLElement>('.pn-shell-main .pn-input')?.focus();
@@ -651,7 +656,7 @@ export class ShellModel {
     const nb = this.notebook.peek();
     if (!nb) return;
     nb.sidebarCollapsed.value = false;
-    this.panelTucked.value = false;
+    if (narrowScreen()) this.phoneScreen.value = 'notes';
     if (this.layout.peek() === 'library') {
       this.focusUnlessDialog('.pn-notes-list');
       return;
@@ -686,7 +691,6 @@ export class ShellModel {
       return;
     }
     nb.sidebarCollapsed.value = false;
-    this.panelTucked.value = false;
     nb.panel.value = panel;
     // The typed-into panels take the caret; the read-only ones leave it be (PRD §6.3).
     if (panel === 'filter' || panel === 'search') this.focusPanelTick.value++;
@@ -1243,26 +1247,30 @@ export class ShellModel {
     }
   }
 
-  /** On a phone, the panel drawer steps aside for the note (a tap beside it, or Back); never saved. */
-  tuckPanel(): void {
-    this.panelTucked.value = true;
+  /** Show `scope`'s notes in the note list; on a phone the list comes in front (PRD §6.5). */
+  showScope(scope: LibraryScope): void {
+    const nb = this.notebook.peek();
+    if (!nb) return;
+    nb.scope.value = scope;
+    if (narrowScreen()) this.phoneScreen.value = 'notes';
+  }
+
+  /** Back on a phone: the note goes back to its list, and the list to the folders (PRD §6.5). */
+  phoneBack(): void {
+    this.phoneScreen.value = this.phoneView.peek() === 'note' ? 'notes' : 'folders';
   }
 
   toggleSidebar(): void {
     const nb = this.notebook.peek();
     if (!nb) return;
     const hide = this.panelShown(nb);
-    this.panelTucked.value = false;
     nb.sidebarCollapsed.value = hide;
     if (hide) this.focusEditor();
   }
 
-  /**
-   * Whether the sidebar shows: not hidden (⌘\, kept per notebook), and not tucked away for the note on a narrow
-   * screen (for this window only, so a phone doesn't hide the sidebar the desktop shows).
-   */
+  /** Whether the sidebar shows: not hidden by ⌘\ (kept per notebook). */
   panelShown(nb: Notebook): boolean {
-    return !nb.sidebarCollapsed.value && !this.panelTucked.value;
+    return !nb.sidebarCollapsed.value;
   }
 
   // ----- Tabs -----

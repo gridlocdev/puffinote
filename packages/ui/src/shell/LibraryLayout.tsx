@@ -46,7 +46,7 @@ function libraryFolderAt(t: EventTarget | null): string | null {
   return t.closest<HTMLElement>('[data-folder]')?.dataset.folder ?? null;
 }
 
-function LibraryNav({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
+export function LibraryNav({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
   const scope = nb.scope.value;
   // Files from the desktop dropped on a folder go into it (PRD §6.1).
   const fileDrop = useFileDrop(
@@ -63,7 +63,7 @@ function LibraryNav({ model, nb }: { readonly model: ShellModel; readonly nb: No
       key={s}
       class="pn-lib-item"
       aria-current={scope === s ? 'true' : undefined}
-      onClick={() => (nb.scope.value = s)}
+      onClick={() => model.showScope(s)}
     >
       <Icon name={icon} />
       <span class="pn-lib-name">{label}</span>
@@ -129,11 +129,11 @@ function FolderRow(props: {
         aria-expanded={subs.length > 0 && !root ? open : undefined}
         style={{ paddingLeft: `${10 + Math.max(0, depth - 1) * 14 + (root ? 0 : 18)}px` }}
         title={node.path || node.name}
-        onClick={() => (nb.scope.value = `folder:${node.path}`)}
+        onClick={() => model.showScope(`folder:${node.path}`)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            nb.scope.value = `folder:${node.path}`;
+            model.showScope(`folder:${node.path}`);
           } else if (!root && subs.length > 0 && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
             nb.toggleFolder(node.path, e.key === 'ArrowRight');
           }
@@ -165,7 +165,7 @@ function FolderRow(props: {
   );
 }
 
-function scopeTitle(nb: Notebook, scope: LibraryScope): string {
+export function scopeTitle(nb: Notebook, scope: LibraryScope): string {
   if (scope === 'all') return 'All notes';
   if (scope === 'pinned') return 'Pinned';
   if (scope === 'recent') return 'Recent';
@@ -182,7 +182,7 @@ function nameMatches(name: string, query: string): boolean {
   return name.toLowerCase().includes(query.toLowerCase());
 }
 
-function NoteList({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
+export function NoteList({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
   const scope = nb.scope.value;
   const sort = nb.sort.value;
   const query = model.session.filterQuery.value.trim();
@@ -499,7 +499,7 @@ function PathBar({ model, nb }: { readonly model: ShellModel; readonly nb: Noteb
 }
 
 /** The Outline or Recent list, floating under the path bar until a pick, Escape or a click elsewhere. */
-function Popover({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
+export function Popover({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
   const which = model.session.popover.value;
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

@@ -10,6 +10,8 @@ import { ContextMenu } from './ContextMenu.tsx';
 import { ConfirmDialog, PromptDialog } from './Dialog.tsx';
 import { draggingFiles } from './importPicker.ts';
 import { LibraryLayout } from './LibraryLayout.tsx';
+import { PhoneLayout } from './PhoneLayout.tsx';
+import { phone } from './touch.ts';
 import { CommandMenu, MoveToPopup, QuickOpen } from './ListPopup.tsx';
 import { baseName } from '../platform/paths.ts';
 import { SettingsDialog } from './SettingsDialog.tsx';
@@ -135,15 +137,19 @@ export function Shell(props: {
     return after(n.notice.value.action ? NOTICE_MS * 2 : NOTICE_MS, () => (n.notice.value = null));
   });
 
+  // A phone shows its own screens, whatever the notebook's Layout setting (PRD §6.5).
   const layout = model.host.singleFile
     ? 'single'
-    : (nb?.config.settings.value.layout ?? props.prefs.load().layout ?? 'rail');
+    : nb && phone.value
+      ? 'phone'
+      : (nb?.config.settings.value.layout ?? props.prefs.load().layout ?? 'rail');
   const shell = (
     // With no notebook the welcome screen fills the window: no layout's padding around it.
     <div class={nb ? `pn-shell pn-layout-${layout}` : 'pn-shell pn-shell-welcome'}>
       {nb && layout === 'single' && <SingleFileLayout model={model} nb={nb} />}
       {nb && layout === 'library' && <LibraryLayout model={model} nb={nb} />}
       {nb && layout === 'rail' && <RailLayout model={model} nb={nb} />}
+      {nb && layout === 'phone' && <PhoneLayout model={model} nb={nb} />}
       {!nb && (
         <main class="pn-shell-main">
           <div class="pn-document">{props.welcome ?? <div class="pn-empty">No notebook open.</div>}</div>

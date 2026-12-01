@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EditorState } from '../src/editor/editorState.ts';
 import { markdownCommandSpecs } from '../src/editor/editorCommands.ts';
-import { BackStack } from '../src/shell/backStack.ts';
+import { Notebook } from '../src/notebook/notebook.ts';
+import { memoryPrefs } from '../src/notebook/settings.ts';
+import { MemoryStore } from '../src/platform/memoryStore.ts';
+import { BackStack, closeTopLayer } from '../src/shell/backStack.ts';
+import { ShellModel } from '../src/shell/shellModel.ts';
 import { frameOf, KEYBOARD_MIN_PX, movedPast, SLOP_PX } from '../src/shell/touch.ts';
 
 describe('a finger on the screen (PRD §6.5)', () => {
@@ -83,6 +87,22 @@ describe('Back closes the top layer', () => {
     const { calls, stack } = harness();
     stack.popped();
     expect(calls).toEqual([]);
+  });
+
+  it('closes a dialog before it leaves a phone screen, then steps back one screen', async () => {
+    const nb = await Notebook.open(new MemoryStore('N', { 'a.md': '' }), { prefs: memoryPrefs() });
+    const m = new ShellModel();
+    m.session.set(nb);
+    m.phoneScreen.value = 'note';
+    await nb.openFile('a.md');
+    m.open({ kind: 'settings' });
+    closeTopLayer(m);
+    expect(m.overlay.value).toBeNull();
+    expect(m.phoneView.value).toBe('note');
+    closeTopLayer(m);
+    expect(m.phoneView.value).toBe('notes');
+    closeTopLayer(m);
+    expect(m.phoneView.value).toBe('folders');
   });
 });
 

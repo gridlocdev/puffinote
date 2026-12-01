@@ -27,9 +27,12 @@ export async function openApp(page: Page): Promise<void> {
   await waitForApp(page);
 }
 
-/** The shell has drawn the notebook: "Opening …" has its own `<main>`, but no status line. */
+/**
+ * The shell has drawn the notebook: "Opening …" has its own `<main>`, but no status line. A phone may start on a
+ * list, with no note and so no status line: its screen is the sign there.
+ */
 export async function waitForApp(page: Page): Promise<void> {
-  await page.getByRole('main').getByRole('status').waitFor({ state: 'attached' });
+  await page.locator('main [role="status"], .pn-phone-screen').first().waitFor({ state: 'attached' });
 }
 
 /**

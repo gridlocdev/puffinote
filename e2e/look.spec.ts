@@ -192,19 +192,18 @@ test.describe('Two layouts', () => {
     await expect(page.getByRole('button', { name: 'Settings' }).first()).toBeInViewport({ ratio: 1 });
   });
 
-  test('on a phone, the panel steps aside when a note opens and comes back from the rail', async ({
+  test('a window as narrow as a phone shows the phone’s screens, and a wider one the layout again', async ({
     page,
   }) => {
+    const size = page.viewportSize()!;
     await page.setViewportSize({ width: 375, height: 700 });
-    const panel = page.getByRole('complementary');
-    await expect(panel).toBeVisible();
-    await page.getByRole('tree', { name: 'Files' }).getByRole('treeitem', { name: 'Welcome.md' }).click();
+    await expect(page.getByRole('navigation', { name: 'Panels' })).toBeHidden();
+    await page.getByRole('listbox').getByRole('option').filter({ hasText: 'Welcome' }).click();
+    // A window with a keyboard: the caret goes into the note at once.
     await expect(editor(page)).toBeFocused();
-    await expect(panel).toHaveCount(0);
-    const files = page.getByRole('button', { name: 'Files', exact: true });
-    await expect(files).toHaveAttribute('aria-pressed', 'false');
-    await files.click();
-    await expect(panel).toBeVisible();
-    await expect(files).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Note Actions' })).toBeVisible();
+    await page.setViewportSize(size);
+    await expect(page.getByRole('navigation', { name: 'Panels' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Welcome/ })).toBeVisible();
   });
 });

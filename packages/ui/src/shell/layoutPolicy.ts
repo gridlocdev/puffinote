@@ -1,6 +1,7 @@
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import type { Notebook } from '../notebook/notebook.ts';
 import type { Settings } from '../notebook/settings.ts';
+import { phone } from './touch.ts';
 
 export type Layout = Settings['layout'];
 
@@ -18,7 +19,10 @@ export class LayoutPolicy {
   readonly #stop: () => void;
 
   constructor(notebook: ReadonlySignal<Notebook | null>) {
-    this.layout = computed(() => notebook.value?.config.settings.value.layout ?? 'rail');
+    // A phone always shows the library, one screen at a time (PRD §6.5), whatever the notebook's setting.
+    this.layout = computed(() =>
+      phone.value ? 'library' : (notebook.value?.config.settings.value.layout ?? 'rail'),
+    );
     this.showTabBar = computed(() => {
       const nb = notebook.value;
       if (!nb || nb.tabs.value.length === 0 || this.layout.value === 'library') return false;
