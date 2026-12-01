@@ -224,3 +224,69 @@ body {
   width: 100%;
   box-sizing: border-box;
 }
+
+/*
+ * On a touch screen (PRD §6.5): the welcome sits in the middle of the screen, its text centred, with a full-width
+ * Open button and rows sized for a finger, as an iPhone app's first screen has them.
+ */
+@media (hover: none) and (pointer: coarse) {
+  .pw-welcome {
+    /* Safe: a welcome taller than the screen scrolls from its top instead of losing it. */
+    justify-content: safe center;
+    gap: 28px;
+    padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    font-size: 17px;
+  }
+
+  .pw-hero {
+    text-align: center;
+  }
+
+  .pw-hero h1 {
+    font-size: 34px;
+  }
+
+  .pw-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .pw-actions .pw-note {
+    text-align: center;
+  }
+
+  .pw-welcome button:where(:not(.pw-row-main):not(.pn-icon-button)) {
+    justify-content: center;
+    min-height: 50px;
+    padding: 12px 20px;
+    border-radius: 12px;
+    font-size: 17px;
+  }
+
+  .pw-welcome button.pw-primary {
+    font-weight: 600;
+  }
+
+  .pw-section h2 {
+    font-size: 13px;
+  }
+
+  .pw-row-main {
+    min-height: 56px;
+    padding: 10px 14px;
+  }
+
+  .pw-row-place {
+    font-size: 14px;
+  }
+
+  .pw-list {
+    border-radius: 12px;
+  }
+
+  .pw-welcome .pw-crumbs button {
+    min-height: 44px;
+  }
+}

@@ -56,7 +56,7 @@ export function TabStrip({ model, nb }: { readonly model: ShellModel; readonly n
 
   const show = (tab: Tab) => {
     nb.activate(tab);
-    if (tab.state) model.focusEditor();
+    if (tab.state) model.showNote();
   };
 
   /**

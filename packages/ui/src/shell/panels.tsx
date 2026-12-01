@@ -10,6 +10,7 @@ import { filterTree, findNode } from '../notebook/tree.ts';
 import { baseName, parentOf } from '../platform/paths.ts';
 import { FileTree } from './FileTree.tsx';
 import type { ShellModel } from './shellModel.ts';
+import { touch } from './touch.ts';
 
 /**
  * Where the arrow keys, Home and End move a list's one Tab stop from item `at` of `count`, or null for any
@@ -43,6 +44,8 @@ export function PanelBox(props: {
   useLayoutEffect(() => {
     // A dialog that came up before the panel drew keeps the keyboard (Filter, then Delete… at once).
     if (props.model.overlay.peek()) return;
+    // On a touch screen the box takes the keyboard only when the user opens the panel, not when it is drawn at start.
+    if (tick === 0 && touch.peek()) return;
     ref.current?.focus();
     ref.current?.select();
   }, [tick]);
@@ -172,10 +175,10 @@ export function SearchPanel({ model, nb }: { readonly model: ShellModel; readonl
 
   const open = async (hit: SearchHit) => {
     const tab = await nb.openFile(hit.path);
-    if (hit.inTitle) model.focusEditor();
+    if (hit.inTitle) model.showNote();
     else if (tab?.state) {
       tab.state.reveal(hit.offset, hit.offset + hit.length);
-      model.focusEditor();
+      model.showNote();
     }
   };
   const files = hits ? new Set(hits.map((h) => h.path)).size : 0;
@@ -302,7 +305,7 @@ export function OutlinePanel({ model, nb }: { readonly model: ShellModel; readon
           onFocus={() => setStop(i)}
           onClick={() => {
             state.reveal(Math.min(o.offset, state.document.length));
-            model.focusEditor();
+            model.showNote();
           }}
           onKeyDown={(e) => {
             const next = rovingMove(e.key, i, items.length);

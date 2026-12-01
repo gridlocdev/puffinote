@@ -72,6 +72,33 @@ describe('Launcher.start', () => {
   });
 });
 
+describe('Close Notebook (PRD §2)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the welcome screen at the next start until a notebook is opened', async () => {
+    const stored = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => void stored.set(k, v),
+    });
+    const set = vi.fn();
+    const model = { session: { set } } as unknown as ShellModel;
+    const host = { kind: 'browser' as const, native: null, nas: null };
+    new Launcher(model, {} as PrefsStorage, host).close();
+    expect(set).toHaveBeenCalledWith(null);
+
+    const next = new Launcher(model, {} as PrefsStorage, host);
+    next.recents.value = [{ kind: 'private', name: 'Browser notebook' }];
+    const reopen = vi.spyOn(next, 'open').mockResolvedValue(true);
+    await next.start();
+    expect(reopen).not.toHaveBeenCalled();
+    expect(next.starting.value).toBe(false);
+  });
+});
+
 describe('recents', () => {
   afterEach(() => vi.unstubAllGlobals());
 

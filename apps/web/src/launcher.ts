@@ -37,6 +37,29 @@ export type Recent =
 
 const RECENTS_KEY = 'puffinote.recentNotebooks';
 const MAX_RECENTS = 8;
+/** Set while the user closed the notebook, so the next start shows the welcome screen instead of reopening it. */
+const CLOSED_KEY = 'puffinote.notebookClosed';
+
+/** The launcher's own entry under `key`; null when it has none or storage is off. */
+function readStored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Keep `value` under `key`; with storage off it lasts for this visit only. */
+function writeStored(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage disabled: nothing to keep it in.
+  }
+}
+
+const setClosed = (closed: boolean): void => writeStored(CLOSED_KEY, closed ? '1' : '');
+const wasClosed = (): boolean => readStored(CLOSED_KEY) === '1';
 
 export function recentKey(r: Recent): string {
   switch (r.kind) {
@@ -63,7 +86,7 @@ export function recentPlace(r: Recent): string {
 
 function loadRecents(): Recent[] {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(RECENTS_KEY) ?? '[]');
+    const raw: unknown = JSON.parse(readStored(RECENTS_KEY) ?? '[]');
     // Folders picked in Chromium (kind 'browser') aren't supported any more.
     const kinds = new Set(['native', 'nas', 'private']);
     return Array.isArray(raw) ? (raw as Recent[]).filter((r) => r && kinds.has(r.kind)) : [];
@@ -136,7 +159,8 @@ export class Launcher {
     this.starting.value = true;
     try {
       await this.prune();
-      if (this.folderRequested) return;
+      // The user closed the notebook last time: the welcome screen stays up (PRD §2).
+      if (this.folderRequested || wasClosed()) return;
       const last = this.available()[0];
       if (last) await this.open(last);
       else if (this.kind === 'browser') await this.openPrivate();
@@ -307,8 +331,12 @@ export class Launcher {
     this.saveRecents(this.recents.value.filter((x) => recentKey(x) !== key));
   }
 
-  /** Back to the welcome screen. The caller has already dealt with unsaved notes. */
+  /**
+   * Back to the welcome screen, which the next start shows too, until a notebook is opened. The caller has already
+   * dealt with unsaved notes.
+   */
   close(): void {
+    setClosed(true);
     this.model.session.set(null);
     this.current.value = null;
     this.error.value = null;
@@ -366,6 +394,7 @@ export class Launcher {
         recovery: webRecovery(how.recovery),
       });
       if (!(await this.model.session.adopt(nb, ticket))) return false;
+      setClosed(false);
       const r = how.recent;
       if (!r) return true;
       const key = recentKey(r);
@@ -395,10 +424,6 @@ export class Launcher {
 
   private saveRecents(list: Recent[]): void {
     this.recents.value = list.slice(0, MAX_RECENTS);
-    try {
-      localStorage.setItem(RECENTS_KEY, JSON.stringify(this.recents.value));
-    } catch {
-      // Storage disabled: recents last for this visit.
-    }
+    writeStored(RECENTS_KEY, JSON.stringify(this.recents.value));
   }
 }

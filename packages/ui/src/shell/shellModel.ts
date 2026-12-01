@@ -42,7 +42,7 @@ import type { ImportFile } from '../notebook/importFiles.ts';
 import type { ConfirmOptions, PromptOptions } from './Dialog.tsx';
 import { LayoutPolicy } from './layoutPolicy.ts';
 import { NotebookSession } from './notebookSession.ts';
-import { narrowScreen, touchScreen } from './touch.ts';
+import { narrowScreen, touch, touchScreen } from './touch.ts';
 
 /** A row in a context menu; `null` draws a separator. */
 export interface MenuItem {
@@ -101,6 +101,8 @@ export interface PicturePreview {
 export interface ShellHost {
   /** Offer Open Notebook… (a folder picker, the NAS browser). Absent: the command is hidden. */
   readonly openNotebook?: () => void;
+  /** Close the notebook and show the welcome screen; unsaved notes are dealt with first. Absent: hidden. */
+  readonly closeNotebook?: () => void;
   /**
    * Ask for files to import, a folder's or separate ones (the browser's file dialog). Absent: Import Notes… is
    * hidden (the desktop app, whose menu bar can't bring up a page's file dialog).
@@ -153,6 +155,7 @@ const NOTEBOOK_ONLY = new Set([
   'shell.focusTree',
   'shell.importNotes',
   'shell.openNotebook',
+  'shell.closeNotebook',
   'view.toggleSidebar',
   'view.toggleTabBar',
 ]);
@@ -202,7 +205,13 @@ export class ShellModel {
       this.findQuery.value = null;
       this.replaceOpen.value = false;
     },
-    entered: () => (this.layoutPolicy.tabBarOverride.value = null),
+    entered: (nb) => {
+      this.layoutPolicy.tabBarOverride.value = null;
+      // A phone opens on the notes, not on a search left open on the desktop (PRD §6.5).
+      if (nb && narrowScreen() && (nb.panel.peek() === 'search' || nb.panel.peek() === 'filter')) {
+        nb.panel.value = 'files';
+      }
+    },
     confirmDiscardAll: () => this.confirmDiscardAll(),
   });
   readonly notebook = this.session.notebook;
@@ -496,7 +505,7 @@ export class ShellModel {
     const book = this.notebook.peek();
     if (!book) return;
     book.cycleTab(delta);
-    if (book.active.peek()?.state) this.focusEditor();
+    if (book.active.peek()?.state) this.showNote();
   }
 
   /** Aa on the keyboard bar: put the keyboard away and show the Format sheet in its place. */
@@ -511,6 +520,18 @@ export class ShellModel {
     this.formatSheet.value = false;
     // Straight away, not after a tick: iOS raises the keyboard only for a focus made in the tap itself.
     if (keyboard) globalThis.document?.querySelector<HTMLElement>('.pn-shell-main .pn-input')?.focus();
+  }
+
+  /**
+   * A note came in front (opened, its tab shown, a search hit or a heading picked): with a keyboard it takes the
+   * caret; on a touch screen the note shows with the keyboard down, and a tap in it raises the keyboard, as Notes
+   * on iPhone does (PRD §6.5).
+   */
+  showNote(): void {
+    // A finger, not just a narrow window: a narrow desktop window still has a keyboard.
+    if (!touch.peek()) return this.focusEditor();
+    if (this.layout.peek() === 'rail' && narrowScreen()) this.panelTucked.value = true;
+    (globalThis.document?.activeElement as HTMLElement | null)?.blur();
   }
 
   focusEditor(): void {
@@ -1250,7 +1271,7 @@ export class ShellModel {
     const nb = this.notebook.peek();
     if (!nb) return;
     const tab = await nb.openFile(path);
-    if (tab?.state) this.focusEditor();
+    if (tab?.state) this.showNote();
   }
 
   /**
@@ -1314,7 +1335,7 @@ export class ShellModel {
       }
     }
     nb.closeTab(tab);
-    if (nb.active.peek()?.state) this.focusEditor();
+    if (nb.active.peek()?.state) this.showNote();
     return true;
   }
 
@@ -1379,6 +1400,8 @@ export class ShellModel {
         run: () => void this.menuCatalog.run(open.id),
       });
     }
+    const close = this.menuCatalog.get('shell.closeNotebook');
+    if (close) after.push({ label: close.title, run: () => void this.menuCatalog.run(close.id) });
     if (items.length && after.length) items.push(null);
     return [...items, ...after];
   }
@@ -2059,7 +2082,7 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
         const n = nb();
         if (!n) return;
         if (!(await n.reopenClosedTab())) n.notify('info', 'The closed tabs’ files aren’t there any more.');
-        else if (n.active.peek()?.state) m.focusEditor();
+        else if (n.active.peek()?.state) m.showNote();
       },
     },
     {
@@ -2413,6 +2436,22 @@ function shellCommandSpecs(m: ShellModel): CommandSpec[] {
       global: true,
       run: async () => {
         if (await m.confirmDiscardAll()) openNotebook();
+      },
+    });
+  }
+  if (m.host.closeNotebook) {
+    const closeNotebook = m.host.closeNotebook;
+    const at = specs.findIndex((s) => s.id === 'shell.openNotebook');
+    specs.splice(at < 0 ? 1 : at + 1, 0, {
+      id: 'shell.closeNotebook',
+      title: 'Close Notebook',
+      description: 'Close the notebook and go back to the welcome screen.',
+      group: 'File',
+      icon: 'x',
+      global: true,
+      enabled: () => !!nb(),
+      run: async () => {
+        if (nb() && (await m.confirmDiscardAll())) closeNotebook();
       },
     });
   }

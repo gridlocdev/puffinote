@@ -34,6 +34,7 @@ const model = new ShellModel({
       : host.kind === 'nas'
         ? (): void => launcher.close()
         : undefined,
+  closeNotebook: singleFile ? undefined : (): void => launcher.close(),
   // The file dialog needs a click in the page; the desktop menu bar can't give it one, and Finder is there. The
   // iOS app has no menu bar and no Finder, so it picks files in the page as a browser does.
   pickFiles: host.native && host.native.platform !== 'ios' ? undefined : pickImportFiles,

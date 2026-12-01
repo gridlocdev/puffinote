@@ -1,7 +1,7 @@
 // A phone: a 390 px touch screen, as an iPhone shows the app (PRD §6.5). Every test sits in a test.describe
 // named after its docs/features.md heading, so the feature map test finds it.
 import type { Page } from '@playwright/test';
-import { editor, expect, openApp, test } from './fixtures.ts';
+import { editor, expect, openApp, test, waitForApp } from './fixtures.ts';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -73,6 +73,10 @@ test.describe('On a phone', () => {
     page,
   }) => {
     await files(page).getByText('Welcome').tap();
+    // Opening a note leaves the keyboard down; a tap in the note raises it.
+    await expect(page.getByRole('tab', { name: /Welcome/, selected: true })).toBeVisible();
+    await expect(editor(page)).not.toBeFocused();
+    await page.getByRole('main').getByText('A quote to end on.').tap();
     await expect(editor(page)).toBeFocused();
     const bar = page.getByRole('toolbar', { name: 'Formatting' });
     await bar.getByRole('button', { name: 'Table' }).tap();
@@ -108,6 +112,37 @@ test.describe('On a phone', () => {
     await bar.getByRole('button', { name: 'Hide Keyboard' }).tap();
     await expect(editor(page)).not.toBeFocused();
     await expect(bar).toBeHidden();
+  });
+
+  test('the app starts on Files, and Search takes the keyboard only when picked', async ({ page }) => {
+    const rail = page.getByRole('navigation', { name: 'Panels' });
+    await rail.getByRole('button', { name: 'Search' }).tap();
+    const box = page.getByRole('searchbox');
+    await expect(box).toBeFocused();
+    // Let the notebook keep Search as its panel, then start again.
+    await page.waitForTimeout(1000);
+    await openApp(page);
+    await expect(files(page)).toBeVisible();
+    await expect(box).toBeHidden();
+  });
+
+  test('Close Notebook shows the welcome screen, which the next start keeps', async ({ page }) => {
+    await page
+      .getByRole('navigation', { name: 'Panels' })
+      .getByRole('button', { name: /Recent Notebooks/ })
+      .tap();
+    await menu(page).getByRole('menuitem', { name: 'Close Notebook' }).tap();
+    const pick = page.getByRole('button', { name: /^Open “/ });
+    await expect(pick).toBeVisible();
+    // Sized for a finger.
+    expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.reload();
+    await expect(pick).toBeVisible();
+    await pick.tap();
+    await waitForApp(page);
+    await page.reload();
+    await waitForApp(page);
+    await expect(files(page)).toBeVisible();
   });
 
   test('the Commands button opens the command menu', async ({ page }) => {

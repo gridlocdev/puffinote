@@ -8,8 +8,8 @@ export interface SessionHost {
    * still up, the picture preview, the find bar).
    */
   leaving(): void;
-  /** A notebook was put in front (the same one again included): reset the window's view of it. */
-  entered(): void;
+  /** `nb` was put in front (the same one again included): reset the window's view of it. */
+  entered(nb: Notebook | null): void;
   /** Ask about unsaved tabs before they go; false when the user cancels. */
   confirmDiscardAll(): Promise<boolean>;
 }
@@ -39,7 +39,7 @@ export class NotebookSession {
     const old = this.notebook.peek();
     if (old !== nb) this.#host.leaving();
     if (old && old !== nb) old.dispose();
-    this.#host.entered();
+    this.#host.entered(nb);
     this.filterQuery.value = '';
     this.searchQuery.value = '';
     this.popover.value = null;
