@@ -6,7 +6,7 @@ import { Icon } from './Icon.tsx';
 import { FilterPanel, OutlinePanel, RecentPanel, Resizer, SearchPanel } from './panels.tsx';
 import type { ShellModel } from './shellModel.ts';
 import { TabStrip } from './TabStrip.tsx';
-import { touch } from './touch.ts';
+import { editorFocused, short, touch } from './touch.ts';
 
 /**
  * The Icon rail layout (PRD §6), the default: a rail of panel buttons, the chosen panel in a floating card,
@@ -14,12 +14,14 @@ import { touch } from './touch.ts';
  */
 export function RailLayout({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
   const tab = nb.active.value;
+  // Typing with the keyboard taking most of the screen: the tabs make way for the note (PRD §6.5).
+  const tabs = model.showTabBar.value && !(touch.value && short.value && editorFocused.value);
   return (
     <>
       <RailNav model={model} nb={nb} />
       {model.panelShown(nb) && <RailPanel model={model} nb={nb} />}
       <main class="pn-shell-main pn-card">
-        {model.showTabBar.value && <TabStrip model={model} nb={nb} />}
+        {tabs && <TabStrip model={model} nb={nb} />}
         <div class="pn-document">
           {tab ? <Document key={tab.id} model={model} nb={nb} tab={tab} /> : <EmptyNotebook model={model} />}
         </div>

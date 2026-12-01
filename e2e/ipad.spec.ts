@@ -207,9 +207,21 @@ test.describe('On an iPad', () => {
     await expect(editor(page)).toBeFocused();
     await expect(bar.getByRole('button', { name: 'Bold' })).toBeAttached();
     expect((await bar.boundingBox())!.height).toBeLessThan(60);
+    // The tabs make way for the note while typing.
+    await expect(page.getByRole('tablist')).toBeHidden();
+    // Lines typed past the bottom scroll the note, and the caret stays above the bar.
+    await page.keyboard.press('End');
+    for (let i = 0; i < 20; i++) await page.keyboard.press('Enter');
+    await page.keyboard.type('Typed above the bar');
+    const typed = page.getByRole('main').getByText('Typed above the bar');
+    await expect(typed).toBeVisible();
+    expect(await page.locator('.pn-scroller').evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    const caret = (await page.locator('.pn-shell-main .pn-caret').boundingBox())!;
+    expect(caret.y + caret.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
     await bar.getByRole('button', { name: 'Hide Keyboard' }).tap();
     await expect(editor(page)).not.toBeFocused();
     await expect(bar).toBeHidden();
+    await expect(page.getByRole('tablist')).toBeVisible();
   });
 
   test('a finger dragged along the tabs leaves the sidebar alone', async ({ page }) => {
