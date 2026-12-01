@@ -79,6 +79,8 @@ test.describe('On an iPad', () => {
     const note = (await page.locator('.pn-editor').boundingBox())!;
     await swipe(page, { x: note.x + 400, y }, { x: note.x + 100, y });
     await expect(tree).toBeHidden();
+    // Hiding it with a finger leaves the keyboard down.
+    await expect(editor(page)).not.toBeFocused();
     await swipe(page, { x: note.x + 100, y }, { x: note.x + 400, y });
     await expect(tree).toBeVisible();
 

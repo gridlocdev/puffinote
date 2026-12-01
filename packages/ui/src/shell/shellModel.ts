@@ -1313,7 +1313,9 @@ export class ShellModel {
     // On an upright iPad, hiding it only tucks it away, so it is back when the iPad turns on its side.
     if (this.tuckable(nb)) this.sidebarTucked.value = true;
     else nb.sidebarCollapsed.value = true;
-    this.focusEditor();
+    // With a keyboard the note takes the caret; a finger (a swipe, the sidebar button) leaves the keyboard down,
+    // as picking a note does (PRD §6.5).
+    if (!touch.peek()) this.focusEditor();
   }
 
   /** Whether the sidebar shows: not hidden by ⌘\ (kept per notebook), nor tucked away for a note on an iPad. */
