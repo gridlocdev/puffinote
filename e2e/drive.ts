@@ -1,9 +1,10 @@
 // Drive the app from the command line for a quick look, instead of writing a one-off browser script.
 // Starts the NAS server on a fixture, opens one headless browser, runs the steps, prints what happened.
 //
-//   just drive [--fixture basic] [--dark] [--phone] <step>…
+//   just drive [--fixture basic] [--dark] [--phone | --ipad-mini | --ipad] <step>…
 //
-//   --phone opens a 390 × 844 touch screen, as an iPhone shows the app.
+//   --phone opens a 390 × 844 touch screen, as an iPhone shows the app; --ipad-mini 744 × 1133 and --ipad
+//   820 × 1180, an iPad mini and an iPad upright (size:<h>x<w> turns one sideways).
 //
 //   cmd:<command name>   run a command from the ⌘K menu       key:<chord>     press keys (ControlOrMeta+KeyS: key codes, not letters)
 //   type:<text>          type text                           click:<text>    click the first element showing it
@@ -31,19 +32,31 @@ const STEP_PAUSE_MS = 50;
 /** How long `hold:` keeps the finger down: past the app's long press. */
 const LONG_PRESS_HOLD_MS = 700;
 
-function parseArgs(args: string[]): { fixture: string; dark: boolean; phone: boolean; steps: string[] } {
+/** Touch screens `drive` can open, by flag, at their size upright in CSS pixels. */
+const DEVICES = {
+  '--phone': { width: 390, height: 844 },
+  '--ipad-mini': { width: 744, height: 1133 },
+  '--ipad': { width: 820, height: 1180 },
+} as const;
+
+function parseArgs(args: string[]): {
+  fixture: string;
+  dark: boolean;
+  device: { width: number; height: number } | null;
+  steps: string[];
+} {
   let fixture = 'basic';
   let dark = false;
-  let phone = false;
+  let device: { width: number; height: number } | null = null;
   const steps: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? '';
     if (arg === '--fixture') fixture = args[++i] ?? fixture;
     else if (arg === '--dark') dark = true;
-    else if (arg === '--phone') phone = true;
+    else if (arg in DEVICES) device = DEVICES[arg as keyof typeof DEVICES];
     else steps.push(arg);
   }
-  return { fixture, dark, phone, steps };
+  return { fixture, dark, device, steps };
 }
 
 async function waitForServer(): Promise<void> {
@@ -59,10 +72,10 @@ async function waitForServer(): Promise<void> {
   throw new Error(`the server did not answer on ${BASE_URL}; run \`just build-web-nas\` first`);
 }
 
-const { fixture, dark, phone, steps } = parseArgs(process.argv.slice(2));
+const { fixture, dark, device, steps } = parseArgs(process.argv.slice(2));
 if (steps.length === 0) {
   console.error(
-    'usage: just drive [--fixture basic] [--dark] [--phone] cmd:<name> key:<chord> type:<text> shot:<name> aria …',
+    'usage: just drive [--fixture basic] [--dark] [--phone | --ipad-mini | --ipad] cmd:<name> key:<chord> type:<text> shot:<name> aria …',
   );
   process.exit(2);
 }
@@ -90,8 +103,8 @@ try {
   await waitForServer();
   const browser = await chromium.launch();
   const page = await browser.newPage({
-    viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 800 },
-    ...(phone ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
+    viewport: device ?? { width: 1280, height: 800 },
+    ...(device ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}),
     colorScheme: dark ? 'dark' : 'light',
     reducedMotion: 'reduce',
   });

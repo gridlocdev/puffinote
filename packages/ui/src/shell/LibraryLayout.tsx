@@ -22,7 +22,7 @@ export function LibraryLayout({ model, nb }: { readonly model: ShellModel; reado
   const tab = nb.active.value;
   return (
     <>
-      {!nb.sidebarCollapsed.value && (
+      {model.panelShown(nb) && (
         <>
           <LibraryNav model={model} nb={nb} />
           <NoteList model={model} nb={nb} />
@@ -465,6 +465,18 @@ function PathBar({ model, nb }: { readonly model: ShellModel; readonly nb: Noteb
   const last = parts.at(-1) ?? '';
   return (
     <header class="pn-pathbar">
+      {/* With the folders and list hidden (⌘\, or tucked away on an upright iPad), a way to bring them back. */}
+      {!model.panelShown(nb) && (
+        <button
+          class="pn-icon-button"
+          aria-expanded={false}
+          title={tip(model, 'view.toggleSidebar')}
+          aria-label="Toggle Sidebar"
+          onClick={() => model.toggleSidebar()}
+        >
+          <Icon name="panel-left" />
+        </button>
+      )}
       <nav class="pn-crumbs" aria-label="Path">
         {crumbs.map((c) => (
           <span key={c.dir} class="pn-crumb">

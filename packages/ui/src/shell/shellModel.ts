@@ -42,7 +42,7 @@ import type { ImportFile } from '../notebook/importFiles.ts';
 import type { ConfirmOptions, PromptOptions } from './Dialog.tsx';
 import { LayoutPolicy } from './layoutPolicy.ts';
 import { NotebookSession } from './notebookSession.ts';
-import { narrowScreen, touch, touchScreen } from './touch.ts';
+import { compact, narrowScreen, phone, touch, touchScreen } from './touch.ts';
 
 /** A row in a context menu; `null` draws a separator. */
 export interface MenuItem {
@@ -268,6 +268,12 @@ export class ShellModel {
   /** The window's layout (PRD §6), its tab strip, and the Library layout's one note at a time. */
   readonly layoutPolicy = new LayoutPolicy(this.notebook);
   readonly layout = this.layoutPolicy.layout;
+  /**
+   * The sidebar tucked away so a note picked with a finger gets the whole of an upright iPad (PRD §6.5); never
+   * saved. It counts only while the window is compact and a note is open, so turning the iPad on its side, or
+   * closing the note, brings the sidebar back. See `panelShown`.
+   */
+  readonly sidebarTucked = signal(false);
   /** The phone's screen in front, as the user left it (PRD §6.5); never saved. See `phoneView`. */
   readonly phoneScreen = signal<PhoneScreen>('notes');
   /** The phone's screen as drawn: the note screen with no note open is the note list. */
@@ -299,6 +305,7 @@ export class ShellModel {
       nb?.selected.value,
       nb?.pinned.value,
       nb?.sidebarCollapsed.value,
+      this.sidebarTucked.value,
       nb?.history.undoable.value,
       nb?.history.redoable.value,
       this.zoom.value,
@@ -536,7 +543,19 @@ export class ShellModel {
     // A finger, not just a narrow window: a narrow desktop window still has a keyboard.
     if (!touch.peek()) return this.focusEditor();
     if (narrowScreen()) this.phoneScreen.value = 'note';
+    this.tuckSidebar();
     (globalThis.document?.activeElement as HTMLElement | null)?.blur();
+  }
+
+  /** On a compact touch screen wider than a phone (an upright iPad), give the note the whole width (PRD §6.5). */
+  private tuckSidebar(): void {
+    if (touch.peek() && compact.peek() && !narrowScreen()) this.sidebarTucked.value = true;
+  }
+
+  /** Bring the sidebar back, whether ⌘\ hid it or a picked note tucked it away. */
+  private revealSidebar(nb: Notebook): void {
+    nb.sidebarCollapsed.value = false;
+    this.sidebarTucked.value = false;
   }
 
   focusEditor(): void {
@@ -655,7 +674,7 @@ export class ShellModel {
   focusTree(): void {
     const nb = this.notebook.peek();
     if (!nb) return;
-    nb.sidebarCollapsed.value = false;
+    this.revealSidebar(nb);
     if (narrowScreen()) this.phoneScreen.value = 'notes';
     if (this.layout.peek() === 'library') {
       this.focusUnlessDialog('.pn-notes-list');
@@ -685,12 +704,12 @@ export class ShellModel {
         this.session.popover.value = this.session.popover.peek() === panel ? null : panel;
         return;
       }
-      nb.sidebarCollapsed.value = false;
+      this.revealSidebar(nb);
       if (panel === 'files') this.focusTree();
       else this.focusPanelTick.value++;
       return;
     }
-    nb.sidebarCollapsed.value = false;
+    this.revealSidebar(nb);
     nb.panel.value = panel;
     // The typed-into panels take the caret; the read-only ones leave it be (PRD §6.3).
     if (panel === 'filter' || panel === 'search') this.focusPanelTick.value++;
@@ -1263,14 +1282,21 @@ export class ShellModel {
   toggleSidebar(): void {
     const nb = this.notebook.peek();
     if (!nb) return;
-    const hide = this.panelShown(nb);
-    nb.sidebarCollapsed.value = hide;
-    if (hide) this.focusEditor();
+    if (!this.panelShown(nb)) return this.revealSidebar(nb);
+    // On an upright iPad, hiding it only tucks it away, so it is back when the iPad turns on its side.
+    if (this.tuckable(nb)) this.sidebarTucked.value = true;
+    else nb.sidebarCollapsed.value = true;
+    this.focusEditor();
   }
 
-  /** Whether the sidebar shows: not hidden by ⌘\ (kept per notebook). */
+  /** Whether the sidebar shows: not hidden by ⌘\ (kept per notebook), nor tucked away for a note on an iPad. */
   panelShown(nb: Notebook): boolean {
-    return !nb.sidebarCollapsed.value;
+    return !nb.sidebarCollapsed.value && !(this.sidebarTucked.value && this.tuckable(nb));
+  }
+
+  /** Whether tucking applies now: a compact touch screen wider than a phone, with a note open. */
+  private tuckable(nb: Notebook): boolean {
+    return touch.value && compact.value && !phone.value && !!nb.active.value;
   }
 
   // ----- Tabs -----
@@ -1497,7 +1523,9 @@ export class ShellModel {
       },
     });
     if (name === null) return;
-    if (await nb.createNote(dir, name)) this.focusEditor();
+    if (!(await nb.createNote(dir, name))) return;
+    this.tuckSidebar();
+    this.focusEditor();
   }
 
   async newFolder(dir = this.targetDir()): Promise<void> {

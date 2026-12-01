@@ -7,6 +7,12 @@ import { after } from '../schedule.ts';
 
 /** This narrow or narrower is a phone: the library one screen at a time (PRD §6.5). Matches shell.css. */
 export const PHONE_QUERY = '(max-width: 640px)';
+/**
+ * This narrow or narrower, and wider than a phone, is an iPad upright (or an iPad mini either way up but wide):
+ * too narrow for the sidebar and a note side by side, so a note picked with a finger tucks the sidebar away
+ * (PRD §6.5). An iPad on its side and a 13-inch iPad keep both.
+ */
+export const COMPACT_QUERY = '(max-width: 1000px)';
 /** A screen worked with a finger, with no mouse or trackpad: a phone or an iPad on its own. */
 export const TOUCH_QUERY = '(hover: none) and (pointer: coarse)';
 /**
@@ -32,6 +38,9 @@ function watch(query: string): ReadonlySignal<boolean> {
 
 /** True while the window is phone width. */
 export const phone: ReadonlySignal<boolean> = watch(PHONE_QUERY);
+
+/** True while the window is compact width or narrower (a phone included). */
+export const compact: ReadonlySignal<boolean> = watch(COMPACT_QUERY);
 
 /** Whether the window is phone width now (asked afresh, without subscribing). */
 export function narrowScreen(): boolean {

@@ -1,0 +1,84 @@
+// An iPad: a touch screen wider than a phone, so the window keeps its layout (PRD §6.5). An iPad mini upright is
+// 744 × 1133 and an iPad 820 × 1180; on its side each swaps the two. Every test sits in a test.describe named
+// after its docs/features.md heading, so the feature map test finds it.
+import type { Page } from '@playwright/test';
+import { editor, expect, hold, openApp, openSettings, test } from './fixtures.ts';
+
+const MINI = { width: 744, height: 1133 };
+const IPAD = { width: 820, height: 1180 };
+const sideways = (size: { width: number; height: number }) => ({ width: size.height, height: size.width });
+
+test.use({ viewport: MINI, hasTouch: true, isMobile: true });
+
+const files = (page: Page) => page.getByRole('tree', { name: 'Files' });
+const sidebarButton = (page: Page) => page.getByRole('button', { name: 'Toggle Sidebar' });
+
+test.describe('On an iPad', () => {
+  test.beforeEach(async ({ seed, page }) => {
+    seed('basic');
+    await openApp(page);
+  });
+
+  test('a note picked upright gets the whole width, and the sidebar is back on its side', async ({
+    page,
+  }) => {
+    await expect(page.getByRole('navigation', { name: 'Panels' })).toBeVisible();
+    await files(page)
+      .getByRole('treeitem', { name: /^Welcome/ })
+      .tap();
+    await expect(editor(page)).not.toBeFocused();
+    await expect(files(page)).toBeHidden();
+    const main = page.getByRole('main');
+    expect((await main.boundingBox())!.width).toBeGreaterThan(600);
+
+    // The rail's sidebar button brings it back, and the next note picked tucks it away again.
+    await sidebarButton(page).tap();
+    await expect(files(page)).toBeVisible();
+    await files(page)
+      .getByRole('treeitem', { name: /^Empty/ })
+      .tap();
+    await expect(files(page)).toBeHidden();
+
+    // On its side there is room for both, and upright again the note has the width back.
+    await page.setViewportSize(sideways(MINI));
+    await expect(files(page)).toBeVisible();
+    await page.setViewportSize(MINI);
+    await expect(files(page)).toBeHidden();
+  });
+
+  test('the Library layout tucks its folders and list away for a note, and the path bar brings them back', async ({
+    page,
+  }) => {
+    await page.setViewportSize(IPAD);
+    const settings = await openSettings(page);
+    await settings.getByRole('combobox', { name: 'Layout' }).selectOption({ label: 'Library and note list' });
+    await settings.getByRole('button', { name: 'Done' }).tap();
+    const list = page.getByRole('listbox');
+    await list.getByRole('option').filter({ hasText: 'Welcome' }).tap();
+    await expect(list).toBeHidden();
+    await page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).tap();
+    await expect(list).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Library' })).toBeVisible();
+    await page.setViewportSize(sideways(IPAD));
+    await list.getByRole('option').filter({ hasText: 'Empty' }).tap();
+    await expect(list).toBeVisible();
+  });
+
+  test('the keyboard bar takes the status bar’s place, and a long-pressed menu marks no item', async ({
+    page,
+  }) => {
+    await files(page)
+      .getByRole('treeitem', { name: /^Welcome/ })
+      .tap();
+    await page.getByRole('main').getByText('A quote to end on.').tap();
+    await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
+    await expect(page.locator('.pn-status')).toHaveCSS('height', '0px');
+    await expect(page.getByRole('group', { name: 'View' })).toBeHidden();
+
+    await sidebarButton(page).tap();
+    await hold(page, files(page).getByRole('treeitem', { name: /^Empty/ }));
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: /Rename/ })).toBeVisible();
+    await expect(menu.locator('.pn-menu-current')).toHaveCount(0);
+  });
+});

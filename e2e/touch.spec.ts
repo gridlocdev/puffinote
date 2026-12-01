@@ -1,23 +1,9 @@
 // A phone: a 390 px touch screen, as an iPhone shows the app (PRD §6.5). Every test sits in a test.describe
 // named after its docs/features.md heading, so the feature map test finds it.
-import type { Locator, Page } from '@playwright/test';
-import { editor, expect, openApp, test, waitForApp } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { editor, expect, hold, openApp, test, waitForApp } from './fixtures.ts';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-/** How long a finger rests for a long press, past the app's 500 ms. */
-const HOLD_MS = 700;
-
-/** Hold a finger on `target`, then lift it. */
-async function hold(page: Page, target: Locator): Promise<void> {
-  const box = await target.boundingBox();
-  if (!box) throw new Error('nothing to hold');
-  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-  await page.clock.runFor(HOLD_MS);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-}
 
 const menu = (page: Page) => page.getByRole('menu');
 /** The note list on the screen in front. */

@@ -35,6 +35,10 @@ Notes save a second after you stop typing, and every save is atomic. Changes mad
 
 On a phone, or in the iPhone app, Puffinote works like Notes on iPhone: one screen at a time. Folders lists All notes, Pinned, Recent and your folders; tap one for its notes, with a filter box that searches names and text, and tap a note to read it. **‹** at the top, or a swipe from the left edge, goes back. The keyboard stays down until you tap in the note. The **⋯** button at the top of a note holds its actions, as Notes on iPhone does: Find in Note, the view, Pin, Rename, Move and Delete. While you type, a bar over the keyboard adds a checklist, a table or a picture, and **Aa** swaps the keyboard for the Format sheet: Title, Heading, Subheading or Body, bold, italic, strikethrough, highlight, code, links, lists, indents and quotes. The status bar keeps out of the way and only shows notices. Hold a finger on a note in the list, a folder or a picture for its menu, and Back closes menus and dialogs. On the Folders screen, the notebook's name switches or closes notebooks and **⋯** opens the command menu.
 
+## On an iPad
+
+An iPad keeps the layout you chose, with text and buttons sized for a finger. Upright, a note you pick takes the whole width: the sidebar (or the Library's folders and note list) tucks away, and the sidebar button in the rail, or at the left of the path bar in the Library layout, brings it back. Turn the iPad on its side and the sidebar and the note sit side by side again. While you type, the keyboard bar takes the status bar's place, and a note squeezed beside the sidebar keeps its view buttons but drops the line and word count. Menus open beside what you held, with nothing marked as chosen.
+
 ## Settings per notebook
 
 Puffinote stores each notebook's settings in a `.puffinote` folder inside the notebook, so they travel with the folder.

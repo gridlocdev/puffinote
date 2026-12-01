@@ -1,7 +1,7 @@
 // Shared scenario setup. `seed('basic')` replaces .e2e-data with a copy of e2e/fixtures/basic, so each test
 // starts from known notes and nothing one test writes leaks into the next. Every page runs on a clock that starts
 // at NOW and keeps going; `page.clock.runFor(ms)` moves it on, which fires the autosave without waiting for it.
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import { NOW, seedData } from './server.ts';
 
 export { expect };
@@ -117,4 +117,18 @@ export async function openSettings(page: Page, tab: 'Preferences' | 'This Notebo
   const dialog = page.getByRole('dialog', { name: 'Settings' });
   await dialog.getByRole('tab', { name: tab }).click();
   return dialog;
+}
+
+/** How long a finger rests for a long press, past the app's 500 ms. */
+const HOLD_MS = 700;
+
+/** Hold a finger on `target`, then lift it: a long press, on a page with a touch screen. */
+export async function hold(page: Page, target: Locator): Promise<void> {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('nothing to hold');
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  await page.clock.runFor(HOLD_MS);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }

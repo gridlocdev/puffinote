@@ -231,6 +231,8 @@
   flex: 1;
   min-width: 0;
   background: var(--pn-bg);
+  /* For the status bar's @container rule. */
+  container-type: inline-size;
 }
 
 /* ----- Icon rail layout ----- */
@@ -1335,18 +1337,25 @@
   font-size: 12px;
 }
 
-/* A phone's bar with no notice (PRD §6.5): its live region stays in the page, taking no room. */
-.pn-status.pn-status-bare {
-  height: 0;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-}
-
 .pn-layout-library .pn-status {
   height: 30px;
   gap: 18px;
   border-top: 1px solid var(--pn-border);
+}
+
+/* A note squeezed beside the sidebar (an upright iPad) keeps the view buttons and drops the caret and word count. */
+@container (max-width: 480px) {
+  .pn-status-detail {
+    display: none;
+  }
+}
+
+/* A bar with no notice on a phone, or under the keyboard bar on a touch screen (PRD §6.5): its live region stays in the page, taking no room. */
+.pn-shell .pn-status.pn-status-bare {
+  height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
 }
 
 .pn-status-notice {

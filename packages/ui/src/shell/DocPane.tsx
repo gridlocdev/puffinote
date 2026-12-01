@@ -8,7 +8,7 @@ import type { Tab } from '../notebook/tab.ts';
 import { FormatControls } from './FormatBar.tsx';
 import { Icon } from './Icon.tsx';
 import type { ShellModel } from './shellModel.ts';
-import { phone, touch, TOUCH_TEXT_SCALE } from './touch.ts';
+import { editorFocused, phone, touch, TOUCH_TEXT_SCALE } from './touch.ts';
 
 /* The note in front, its banners, and the status bar under it: the same in both layouts. */
 
@@ -293,8 +293,10 @@ export function StatusBar({
   }
   // A phone keeps the note's whole height, as Notes on iPhone does: the bar shows only a notice, and the view is
   // chosen from the Note Actions menu (PRD §6.5). The notice's live region stays, so it is still announced.
-  const details = state && !phone.value;
-  const bare = phone.value && !notice;
+  // On any touch screen the keyboard bar or the Format sheet sits where the bar was, on the keyboard.
+  const keyboard = touch.value && (editorFocused.value || model.formatSheet.value);
+  const details = state && !phone.value && !keyboard;
+  const bare = (phone.value || keyboard) && !notice;
   return (
     <footer class={`pn-status${bare ? ' pn-status-bare' : ''}`}>
       <span class={`pn-status-notice${notice?.kind === 'error' ? ' pn-error' : ''}`} role="status">
@@ -313,8 +315,8 @@ export function StatusBar({
       </span>
       {details && (
         <>
-          <span>{position}</span>
-          <span>
+          <span class="pn-status-detail">{position}</span>
+          <span class="pn-status-detail">
             {words} {words === 1 ? 'word' : 'words'}
           </span>
           {zoom !== 1 && (
