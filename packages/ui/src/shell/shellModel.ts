@@ -274,6 +274,14 @@ export class ShellModel {
    * closing the note, brings the sidebar back. See `panelShown`.
    */
   readonly sidebarTucked = signal(false);
+  /**
+   * Whether tucking is what hides the sidebar now, not ⌘\. Back (the edge swipe on an iPad) brings it back
+   * (PRD §6.5), so it holds a place in the back stack.
+   */
+  readonly tuckedAway = computed(() => {
+    const nb = this.notebook.value;
+    return !!nb && this.sidebarTucked.value && !nb.sidebarCollapsed.value && this.tuckable(nb);
+  });
   /** The phone's screen in front, as the user left it (PRD §6.5); never saved. See `phoneView`. */
   readonly phoneScreen = signal<PhoneScreen>('notes');
   /** The phone's screen as drawn: the note screen with no note open is the note list. */
@@ -559,6 +567,11 @@ export class ShellModel {
   /** On a compact touch screen wider than a phone (an upright iPad), give the note the whole width (PRD §6.5). */
   private tuckSidebar(): void {
     if (touch.peek() && compact.peek() && !narrowScreen()) this.sidebarTucked.value = true;
+  }
+
+  /** Bring back the sidebar a picked note tucked away: Back, or the edge swipe, on an iPad (PRD §6.5). */
+  untuckSidebar(): void {
+    this.sidebarTucked.value = false;
   }
 
   /** Bring the sidebar back, whether ⌘\ hid it or a picked note tucked it away. */

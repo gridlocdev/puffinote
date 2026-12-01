@@ -1,7 +1,8 @@
 /**
  * Back closes what is open over the note (PRD §6.5): the browser's Back button, Android's Back, and the swipe
- * from the left edge in the iOS app each close the top layer (a dialog, menu or picture, then the phone's screen:
- * the note back to its list, the list back to the folders) instead of leaving the app. Each open layer holds one history entry; a layer the app closes itself
+ * from the left edge in the iOS app each close the top layer (a dialog, menu or picture, then the sidebar an
+ * upright iPad tucked away, or the phone's screen: the note back to its list, the list back to the folders)
+ * instead of leaving the app. Each open layer holds one history entry; a layer the app closes itself
  * gives its entry back.
  */
 import { effect } from '@preact/signals';
@@ -72,21 +73,26 @@ export class BackStack {
 const DEPTH = { folders: 0, notes: 1, note: 2 } as const;
 
 /**
- * How many layers are open: an overlay, a picture, the Format sheet, then on a phone the screens over the
- * folders.
+ * How many layers are open: an overlay, a picture, the Format sheet, then the sidebar tucked away on an iPad, or
+ * on a phone the screens over the folders.
  */
 export function openLayers(model: ShellModel): number {
   const screens =
     model.notebook.value && phone.value && !model.host.singleFile ? DEPTH[model.phoneView.value] : 0;
   const sheet = model.formatSheet.value ? 1 : 0;
-  return (model.overlay.value ? 1 : 0) + (model.preview.value ? 1 : 0) + sheet + screens;
+  const tucked = model.tuckedAway.value ? 1 : 0;
+  return (model.overlay.value ? 1 : 0) + (model.preview.value ? 1 : 0) + sheet + tucked + screens;
 }
 
-/** Closes the top layer: the overlay, then the picture, then the Format sheet, then the phone's screen. */
+/**
+ * Closes the top layer: the overlay, then the picture, then the Format sheet, then the iPad's tucked sidebar comes
+ * back, or the phone's screen steps back.
+ */
 export function closeTopLayer(model: ShellModel): void {
   if (model.overlay.peek()) model.close();
   else if (model.preview.peek()) model.closePreview();
   else if (model.formatSheet.peek()) model.closeFormatSheet(false);
+  else if (model.tuckedAway.peek()) model.untuckSidebar();
   else model.phoneBack();
 }
 

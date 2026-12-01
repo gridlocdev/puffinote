@@ -31,11 +31,20 @@ test.describe('On an iPad', () => {
     const main = page.getByRole('main');
     expect((await main.boundingBox())!.width).toBeGreaterThan(600);
 
-    // The rail's sidebar button brings it back, and the next note picked tucks it away again.
+    // Back (the swipe from the left edge in the iOS app) brings it back.
+    await page.goBack();
+    await expect(files(page)).toBeVisible();
+    await expect(editor(page)).toBeAttached();
+
+    // So does the rail's sidebar button, and the next note picked tucks it away again.
+    await files(page)
+      .getByRole('treeitem', { name: /^Empty/ })
+      .tap();
+    await expect(files(page)).toBeHidden();
     await sidebarButton(page).tap();
     await expect(files(page)).toBeVisible();
     await files(page)
-      .getByRole('treeitem', { name: /^Empty/ })
+      .getByRole('treeitem', { name: /^Welcome/ })
       .tap();
     await expect(files(page)).toBeHidden();
 
@@ -46,7 +55,7 @@ test.describe('On an iPad', () => {
     await expect(files(page)).toBeHidden();
   });
 
-  test('the Library layout tucks its folders and list away for a note, and the path bar brings them back', async ({
+  test('the Library layout tucks its folders and list away for a note, and Back or the path bar brings them back', async ({
     page,
   }) => {
     await page.setViewportSize(IPAD);
@@ -54,6 +63,10 @@ test.describe('On an iPad', () => {
     await settings.getByRole('combobox', { name: 'Layout' }).selectOption({ label: 'Library and note list' });
     await settings.getByRole('button', { name: 'Done' }).tap();
     const list = page.getByRole('listbox');
+    await list.getByRole('option').filter({ hasText: 'Welcome' }).tap();
+    await expect(list).toBeHidden();
+    await page.goBack();
+    await expect(list).toBeVisible();
     await list.getByRole('option').filter({ hasText: 'Welcome' }).tap();
     await expect(list).toBeHidden();
     await page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).tap();
