@@ -122,6 +122,21 @@ export async function openSettings(page: Page, tab: 'Preferences' | 'This Notebo
 /** How long a finger rests for a long press, past the app's 500 ms. */
 const HOLD_MS = 700;
 
+/** A finger swiped from one point to another, quickly, as a person flicks: CDP touch events in steps. */
+export async function swipe(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  for (let i = 1; i <= 8; i++) {
+    const point = { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
 /** Hold a finger on `target`, then lift it: a long press, on a page with a touch screen. */
 export async function hold(page: Page, target: Locator): Promise<void> {
   const box = await target.boundingBox();

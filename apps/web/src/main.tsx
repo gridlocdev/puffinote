@@ -6,6 +6,7 @@ import {
   followBack,
   followKeyboard,
   followLongPress,
+  followSidebarSwipe,
   localPrefs,
   pickImportFiles,
   Shell,
@@ -52,9 +53,11 @@ const model = new ShellModel({
 const launcher = new Launcher(model, localPrefs, host);
 document.documentElement.dataset.host = host.kind;
 // Phones and touch screens (PRD §6.5): the page sizes itself above the on-screen keyboard, a long press opens
-// a context menu, and Back closes what is open over the note. The desktop app has no Back.
+// a context menu, a swipe hides or brings back the sidebar, and Back closes what is open over the note. The
+// desktop app has no Back.
 followKeyboard();
 followLongPress();
+followSidebarSwipe(model);
 if (!host.native || host.native.platform === 'ios') followBack(model);
 
 const app = document.getElementById('app')!;

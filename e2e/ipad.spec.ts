@@ -2,10 +2,12 @@
 // 744 × 1133 and an iPad 820 × 1180; on its side each swaps the two. Every test sits in a test.describe named
 // after its docs/features.md heading, so the feature map test finds it.
 import type { Page } from '@playwright/test';
-import { editor, expect, hold, openApp, openSettings, test } from './fixtures.ts';
+import { editor, expect, hold, openApp, openSettings, swipe, test } from './fixtures.ts';
 
 const MINI = { width: 744, height: 1133 };
 const IPAD = { width: 820, height: 1180 };
+/** A 13-inch iPad upright: wide enough for the sidebar and a note side by side. */
+const IPAD_13 = { width: 1032, height: 1376 };
 const sideways = (size: { width: number; height: number }) => ({ width: size.height, height: size.width });
 
 test.use({ viewport: MINI, hasTouch: true, isMobile: true });
@@ -53,6 +55,39 @@ test.describe('On an iPad', () => {
     await expect(files(page)).toBeVisible();
     await page.setViewportSize(MINI);
     await expect(files(page)).toBeHidden();
+  });
+
+  test('a swipe left across the sidebar hides it, and one right from the left edge or across the rail brings it back', async ({
+    page,
+  }) => {
+    await page.setViewportSize(IPAD_13);
+    const tree = files(page);
+    await tree.getByRole('treeitem', { name: /^Welcome/ }).tap();
+    await expect(tree).toBeVisible();
+    const box = (await tree.boundingBox())!;
+    const y = box.y + 300;
+    await swipe(page, { x: box.x + box.width - 20, y }, { x: box.x + 20, y });
+    await expect(tree).toBeHidden();
+    await expect(editor(page)).toBeAttached();
+    // A finger from the screen's edge, past the rail.
+    await swipe(page, { x: 4, y }, { x: 200, y });
+    await expect(tree).toBeVisible();
+    // A scroll that drifts sideways is not a swipe.
+    await swipe(page, { x: box.x + box.width - 20, y }, { x: box.x + box.width - 80, y: y + 200 });
+    await expect(tree).toBeVisible();
+
+    // Upright on a smaller iPad the picked note tucks it away, and the edge is Back's; across the rail brings it
+    // back, and a swipe left tucks it again for Back to undo.
+    await page.setViewportSize(MINI);
+    await tree.getByRole('treeitem', { name: /^Empty/ }).tap();
+    await expect(tree).toBeHidden();
+    const rail = (await page.getByRole('navigation', { name: 'Panels' }).boundingBox())!;
+    await swipe(page, { x: rail.x + 10, y }, { x: rail.x + 200, y });
+    await expect(tree).toBeVisible();
+    await swipe(page, { x: box.x + box.width - 20, y }, { x: box.x + 20, y });
+    await expect(tree).toBeHidden();
+    await page.goBack();
+    await expect(tree).toBeVisible();
   });
 
   test('the Library layout tucks its folders and list away for a note, and Back or the path bar brings them back', async ({
