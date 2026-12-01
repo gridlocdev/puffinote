@@ -237,9 +237,20 @@
 
 /* ----- Icon rail layout ----- */
 
+/*
+ * The iOS app draws under the status bar and the home indicator, and an iPadOS window's controls sit at its top
+ * left: each layout keeps clear of them (PRD §6.5). On a desktop every inset is 0. A phone pads its own screens.
+ */
 .pn-layout-rail {
   gap: 8px;
-  padding: 8px 8px 8px 0;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}
+
+.pn-layout-library,
+.pn-layout-single {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 
 .pn-window > .pn-layout-rail {
@@ -1671,7 +1682,10 @@ input:disabled {
 
 .pn-menu {
   position: fixed;
+  /* Its own width wherever it opens: one opened by the window's right edge isn't squeezed before it moves in. */
+  width: max-content;
   min-width: 180px;
+  max-width: calc(100vw - 8px);
   margin: 0;
   padding: 4px;
   list-style: none;

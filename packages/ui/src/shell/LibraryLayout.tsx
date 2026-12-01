@@ -9,8 +9,9 @@ import { Document, EmptyNotebook, StatusBar } from './DocPane.tsx';
 import { useFileDrop } from './fileDrop.ts';
 import { Icon } from './Icon.tsx';
 import { OutlinePanel, RecentPanel } from './panels.tsx';
-import { tip } from './RailLayout.tsx';
+import { CommandsButton, tip } from './RailLayout.tsx';
 import type { ShellModel } from './shellModel.ts';
+import { phone, touch } from './touch.ts';
 
 const sortLabels: Record<NoteSort, string> = { edited: 'Last Edited', title: 'Title', created: 'Created' };
 
@@ -91,6 +92,7 @@ export function LibraryNav({ model, nb }: { readonly model: ShellModel; readonly
           <Icon name="folder-plus" />
         </button>
         <span class="pn-rail-gap" />
+        {touch.value && !phone.value && <CommandsButton model={model} class="pn-icon-button" />}
         <button
           class="pn-icon-button"
           title={tip(model, 'view.sidebar.settings')}
@@ -506,6 +508,21 @@ function PathBar({ model, nb }: { readonly model: ShellModel; readonly nb: Noteb
       >
         <Icon name="history" />
       </button>
+      {/* A finger can't right-click the note: its actions get a button, as on a phone (PRD §6.5). */}
+      {touch.value && tab && (
+        <button
+          class="pn-icon-button"
+          aria-label="Note Actions"
+          title="Note Actions"
+          aria-haspopup="menu"
+          onClick={(e) => {
+            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            model.openNoteMenu(tab, { x: r.right, y: r.bottom });
+          }}
+        >
+          <Icon name="ellipsis" />
+        </button>
+      )}
     </header>
   );
 }

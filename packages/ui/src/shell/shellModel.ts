@@ -42,7 +42,7 @@ import type { ImportFile } from '../notebook/importFiles.ts';
 import type { ConfirmOptions, PromptOptions } from './Dialog.tsx';
 import { LayoutPolicy } from './layoutPolicy.ts';
 import { NotebookSession } from './notebookSession.ts';
-import { compact, narrowScreen, phone, touch, touchScreen } from './touch.ts';
+import { compact, narrowScreen, phone, portrait, touch, touchScreen } from './touch.ts';
 
 /** A row in a context menu; `null` draws a separator. */
 export interface MenuItem {
@@ -345,6 +345,15 @@ export class ShellModel {
     effect(() => {
       const tab = this.activeTab.value;
       if (this.preview.peek() && this.preview.peek()!.tab !== tab) this.preview.value = null;
+    });
+    // A menu opens beside what it was opened from. Turning the iPad, or a window narrowing into another layout,
+    // moves that away, so the menu closes rather than float at its old spot or come back as a sheet over a
+    // screen without its item (PRD §6.5).
+    let shape: string | null = null;
+    effect(() => {
+      const now = `${portrait.value} ${compact.value} ${phone.value}`;
+      if (shape !== null && now !== shape && this.overlay.peek()?.kind === 'menu') this.close();
+      shape = now;
     });
   }
 
@@ -829,14 +838,19 @@ export class ShellModel {
       view('view.viewFormatted', 'Formatted'),
       view('view.viewRaw', 'Raw'),
       null,
-      this.commandItem(
-        'shell.pinTab',
-        { tabId: tab.id },
-        { label: tab.pinned.peek() ? 'Unpin Tab' : 'Pin Tab' },
-      ),
+      // The Library layout and a phone show no tabs to pin, and a phone has no sidebar to show the note in.
+      ...(this.layout.peek() === 'library'
+        ? []
+        : [
+            this.commandItem(
+              'shell.pinTab',
+              { tabId: tab.id },
+              { label: tab.pinned.peek() ? 'Unpin Tab' : 'Pin Tab' },
+            ),
+          ]),
       this.commandItem('shell.rename', path, { shortcut: undefined }),
       this.commandItem('shell.moveTo', path),
-      this.commandItem('shell.showInSidebar', path),
+      ...(phone.peek() ? [] : [this.commandItem('shell.showInSidebar', path)]),
       null,
       this.commandItem('shell.deleteNote', undefined, { danger: true, shortcut: undefined }),
     ];

@@ -19,13 +19,15 @@ export function ContextMenu(props: {
   useLayoutEffect(() => {
     ref.current?.focus();
   }, []);
-  // Keep the menu on screen.
+  // Keep the menu on screen. The root's client size is the screen's: on a touch screen a menu hanging off the
+  // edge widens the page, and `innerWidth` with it.
   useLayoutEffect(() => {
     const r = ref.current?.getBoundingClientRect();
     if (!r) return;
+    const { clientWidth, clientHeight } = document.documentElement;
     setPos({
-      x: Math.max(4, Math.min(props.x, window.innerWidth - r.width - 4)),
-      y: Math.max(4, Math.min(props.y, window.innerHeight - r.height - 4)),
+      x: Math.max(4, Math.min(props.x, clientWidth - r.width - 4)),
+      y: Math.max(4, Math.min(props.y, clientHeight - r.height - 4)),
     });
   }, []);
 

@@ -81,4 +81,41 @@ test.describe('On an iPad', () => {
     await expect(menu.getByRole('menuitem', { name: /Rename/ })).toBeVisible();
     await expect(menu.locator('.pn-menu-current')).toHaveCount(0);
   });
+
+  test('a menu open when the iPad turns closes, and the command menu and note actions have buttons', async ({
+    page,
+  }) => {
+    await hold(page, files(page).getByRole('treeitem', { name: /^Empty/ }));
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    await page.setViewportSize(sideways(MINI));
+    await expect(menu).toBeHidden();
+
+    // No keyboard, so no ⌘K: the rail has a button for the command menu.
+    await page.getByRole('navigation', { name: 'Panels' }).getByRole('button', { name: 'Commands' }).tap();
+    await expect(page.getByRole('dialog', { name: 'Command menu' })).toBeVisible();
+    await page.goBack();
+
+    // The Library layout's path bar has the note's actions, without a tab to pin.
+    const settings = await openSettings(page);
+    await settings.getByRole('combobox', { name: 'Layout' }).selectOption({ label: 'Library and note list' });
+    await settings.getByRole('button', { name: 'Done' }).tap();
+    await page.getByRole('listbox').getByRole('option').filter({ hasText: 'Welcome' }).tap();
+    await page.getByRole('main').getByRole('button', { name: 'Note Actions' }).tap();
+    await expect(menu.getByRole('menuitem', { name: /Rename/ })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Pin Tab/ })).toHaveCount(0);
+    // Opened at the window's right edge, the menu moves in to stay on screen.
+    const box = (await menu.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+
+  test('the layout keeps clear of the status bar and the home indicator', async ({ page }) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 24, bottom: 20 } });
+    const rail = page.getByRole('navigation', { name: 'Panels' });
+    await expect.poll(async () => (await rail.boundingBox())!.y).toBeGreaterThanOrEqual(24);
+    const shell = (await page.locator('.pn-shell').boundingBox())!;
+    const settings = (await rail.getByRole('button', { name: 'Settings' }).boundingBox())!;
+    expect(settings.y + settings.height).toBeLessThanOrEqual(shell.y + shell.height - 20);
+  });
 });

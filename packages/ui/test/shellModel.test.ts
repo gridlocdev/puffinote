@@ -1024,6 +1024,24 @@ describe('ShellModel Note Actions on a phone (PRD §6.5)', () => {
     m.close();
     m.session.set(null);
   });
+
+  it('has no tab to pin in the Library layout', async () => {
+    const nb = await Notebook.open(new MemoryStore('N', { 'a.md': '# A' }), {
+      prefs: memoryPrefs({ autoSave: false }),
+    });
+    await nb.config.setOverrides({ ...nb.config.overrides.value, layout: 'library' });
+    const m = new ShellModel();
+    m.session.set(nb);
+    const a = (await nb.openFile('a.md'))!;
+    m.openNoteMenu(a, { x: 0, y: 0 });
+    const o = m.overlay.value;
+    if (o?.kind !== 'menu') throw new Error('no menu');
+    const labels = o.items.map((i) => i?.label);
+    expect(labels).not.toContain('Pin Tab');
+    expect(labels).toContain('Show in Sidebar');
+    m.close();
+    m.session.set(null);
+  });
 });
 
 describe('ShellModel Show Trash (PRD §6.1)', () => {

@@ -6,6 +6,7 @@ import { Icon } from './Icon.tsx';
 import { FilterPanel, OutlinePanel, RecentPanel, Resizer, SearchPanel } from './panels.tsx';
 import type { ShellModel } from './shellModel.ts';
 import { TabStrip } from './TabStrip.tsx';
+import { touch } from './touch.ts';
 
 /**
  * The Icon rail layout (PRD §6), the default: a rail of panel buttons, the chosen panel in a floating card,
@@ -102,6 +103,8 @@ function RailNav({ model, nb }: { readonly model: ShellModel; readonly nb: Noteb
         </button>
       ))}
       <span class="pn-rail-gap" />
+      {/* A finger has no ⌘K: on a touch screen the command menu has a button of its own (PRD §6.5). */}
+      {touch.value && <CommandsButton model={model} class="pn-rail-button" />}
       <button
         class="pn-rail-button pn-rail-toggle"
         aria-expanded={!collapsed}
@@ -225,5 +228,26 @@ function RailPanel({ model, nb }: { readonly model: ShellModel; readonly nb: Not
       </div>
       <Resizer nb={nb} />
     </aside>
+  );
+}
+
+/** Opens the command menu: the way to every command on a touch screen, where ⌘K needs a keyboard. */
+export function CommandsButton({
+  model,
+  class: cls,
+}: {
+  readonly model: ShellModel;
+  readonly class: string;
+}) {
+  return (
+    <button
+      class={cls}
+      title={tip(model, 'shell.commandMenu')}
+      aria-label="Commands"
+      aria-haspopup="dialog"
+      onClick={() => model.open({ kind: 'commands' })}
+    >
+      <Icon name="ellipsis" />
+    </button>
   );
 }

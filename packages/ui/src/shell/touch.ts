@@ -42,6 +42,9 @@ export const phone: ReadonlySignal<boolean> = watch(PHONE_QUERY);
 /** True while the window is compact width or narrower (a phone included). */
 export const compact: ReadonlySignal<boolean> = watch(COMPACT_QUERY);
 
+/** True while the window is taller than it is wide: an iPad or a phone held upright. */
+export const portrait: ReadonlySignal<boolean> = watch('(orientation: portrait)');
+
 /** Whether the window is phone width now (asked afresh, without subscribing). */
 export function narrowScreen(): boolean {
   return typeof matchMedia === 'function' && matchMedia(PHONE_QUERY).matches;
