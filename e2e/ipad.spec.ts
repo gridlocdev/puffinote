@@ -224,6 +224,32 @@ test.describe('On an iPad', () => {
     await expect(page.getByRole('tablist')).toBeVisible();
   });
 
+  test('the keyboard rising keeps the caret’s line in view above the bar', async ({ page }) => {
+    await page.setViewportSize(sideways(MINI));
+    await files(page)
+      .getByRole('treeitem', { name: /^Welcome/ })
+      .tap();
+    await page
+      .getByRole('main')
+      .getByText(/for the browser tests/)
+      .tap();
+    await page.keyboard.press('End');
+    for (let i = 0; i < 12; i++) await page.keyboard.press('Enter');
+    await page.keyboard.type('A line low in the note');
+    const caret = page.locator('.pn-shell-main .pn-caret');
+    expect((await caret.boundingBox())!.y).toBeGreaterThan(400);
+    // The keyboard rises over the bottom of the screen, under where the caret was.
+    await page.setViewportSize({ width: MINI.height, height: 380 });
+    const bar = page.getByRole('toolbar', { name: 'Formatting' });
+    await expect(bar.getByRole('button', { name: 'Bold' })).toBeAttached();
+    await expect(async () => {
+      const box = (await caret.boundingBox())!;
+      const scroller = (await page.locator('.pn-scroller').boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(scroller.y);
+      expect(box.y + box.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+    }).toPass({ timeout: 2000 });
+  });
+
   test('a finger dragged along the tabs leaves the sidebar alone', async ({ page }) => {
     await page.setViewportSize(IPAD_13);
     const tree = files(page);

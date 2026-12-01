@@ -284,6 +284,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const paintRef = useRef<() => void>(() => {});
   /** Put the caret and the input back over the caret's spot, after lines moved without a render. */
   const placeRef = useRef<() => void>(() => {});
+  const keepCaretInViewRef = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     const content = contentRef.current;
     const caretEl = caretRef.current;
@@ -322,6 +323,10 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       caretEl.style.transform = t;
       caretEl.style.height = `${b.height}px`;
       input.style.transform = t;
+    };
+    keepCaretInViewRef.current = () => {
+      const b = caretBoxAt(sel.caret);
+      if (b) scrollIntoView(b);
     };
     paintRef.current = () => paintSelection(content, layer);
     paintRef.current();
@@ -430,6 +435,21 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       });
     });
     ro.observe(content);
+    return () => ro.disconnect();
+  }, []);
+
+  // The note's room shrinks while it has the caret (the on-screen keyboard rising, or its bar appearing): keep the
+  // caret's line in view instead of leaving it under the keyboard until the next keystroke (PRD §6.5).
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller || typeof ResizeObserver === 'undefined') return;
+    let height = scroller.clientHeight;
+    const ro = new ResizeObserver(() => {
+      const shrank = scroller.clientHeight < height;
+      height = scroller.clientHeight;
+      if (shrank && document.activeElement === inputRef.current) keepCaretInViewRef.current();
+    });
+    ro.observe(scroller);
     return () => ro.disconnect();
   }, []);
 

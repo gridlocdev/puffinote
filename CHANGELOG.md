@@ -24,6 +24,7 @@
 - On an iPad the app no longer runs under the status bar and the home indicator.
 - A menu opened near the right edge of a touch screen stays on screen, and turning an iPad closes an open menu instead of leaving it at its old spot.
 - On an iPad, dragging a tab to a new place, or the caret or the ends of a selection, no longer hides or shows the sidebar.
+- On a phone or an iPad, the line you tapped stays in view when the keyboard rises, instead of hiding under it until you type.
 
 ## 1.1.0
 
