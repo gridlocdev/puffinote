@@ -5,15 +5,15 @@
 ### What's new
 
 - **Puffinote for iPhone and iPad.** Open any folder from the Files picker, on your iPhone, in iCloud Drive or another provider, and Puffinote keeps it in Recent Notebooks. Saves are atomic and conflicts are caught as on the desktop.
-- **Phones.** The rail is a bar along the bottom and the panel a drawer over the note. The **⋯** button at the end of the tabs holds the note's actions: Find in Note, the view, Pin, Rename, Move and Delete. Hold a finger on a tab, file or picture for its menu, and Back closes menus, dialogs and the drawer.
+- **Phones.** Puffinote works like Notes on iPhone: Folders, then a folder's notes, then the note, one screen at a time, with **‹** and the edge swipe going back. The note list's filter box finds notes by name or text. The **⋯** button at the top of a note holds its actions: Find in Note, the view, Pin, Rename, Move and Delete, and Outline lists its headings. Hold a finger on a note, folder or picture for its menu, and Back closes menus and dialogs.
 - **Formatting on a phone.** A bar over the keyboard adds a checklist, a table or a picture from your photos or camera, and ✓ puts the keyboard away. In the iPhone app it replaces the system's ^ ∨ ✓ bar instead of stacking over it. **Aa** swaps the keyboard for the Format sheet: Title, Heading, Subheading and Body, bold, italic, strikethrough, highlight, lists, indents and quotes.
 - **Insert Table, Insert Picture…, Indent and Outdent** are in the command menu everywhere.
 - **Close Notebook** in the notebook menu and the command menu goes back to the welcome screen, and Puffinote starts there next time until you open a notebook.
 
 ### Improvements
 
-- On a phone, opening a note leaves the keyboard down until you tap in the note, the app starts on the Files panel rather than a search box, and the welcome screen's Open button is centred and full width.
-- Larger text on phones and tablets: notes are 18 px with narrower margins, and lists, tabs and menus 16 px.
+- On a phone, opening a note leaves the keyboard down until you tap in the note, and the welcome screen's Open button is centred and full width.
+- Larger text on phones and tablets: notes are 18 px with narrower margins, and lists, headers and menus 16 px.
 - On a phone the status bar shows only notices, so the note gets the room. Targets are 44 px, fields don't make iOS zoom, and a tap leaves no hover style behind.
 
 ### Bugs fixed

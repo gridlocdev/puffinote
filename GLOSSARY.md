@@ -48,7 +48,7 @@ The words Puffinote's code, docs and interface use for its own ideas. Use these 
 
 **Path bar**: The bar above the note in the library layout: the folders leading to it, its name, and the Outline and History buttons. _Avoid_: breadcrumbs
 
-**Drawer**: The panel on a phone: it slides over the note and goes away when a note opens, on a tap beside it, or on Back. _Avoid_: sheet (a sheet is a menu or dialog from the bottom)
+**Phone screens**: On a phone, the library layout's columns one at a time: Folders, Notes and Note, with **‹** and Back going back one. _Avoid_: drawer, page, sheet (a sheet is a menu or dialog from the bottom)
 
 **Format sheet**: The panel of formatting buttons that **Aa** shows in the on-screen keyboard's place on a touch screen. _Avoid_: format menu, toolbar
 
