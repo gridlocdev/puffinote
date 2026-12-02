@@ -71,4 +71,18 @@ describe('the native shell', () => {
     for (const file of ['MainViewController.swift', 'PuffinoteFilesPlugin.swift'])
       expect(project).toContain(`${file} in Sources`);
   });
+
+  it('puts the keyboard bar’s buttons in the iPad shortcut bar, running the same commands', () => {
+    const main = read('App/App/MainViewController.swift');
+    const bar = readFileSync(
+      new URL('../../../packages/ui/src/shell/FormatBar.tsx', import.meta.url),
+      'utf8',
+    );
+    const block = /const BAR[^=]*= \[([\s\S]*?)\];/.exec(bar)![1]!;
+    const ids = [...block.matchAll(/id: '([^']+)'/g)].map((m) => m[1]!);
+    expect(ids.length).toBeGreaterThan(0);
+    const native = [...main.matchAll(/button\("[^"]+", "[^"]+", "([^"]+)"\)/g)].map((m) => m[1]!);
+    expect(native).toEqual(ids);
+    expect(main).toContain('userInterfaceIdiom == .pad');
+  });
 });

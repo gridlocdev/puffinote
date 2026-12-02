@@ -49,6 +49,7 @@ const model = new ShellModel({
     launcher.openRecent(key).catch(launcher.reportError);
   },
   titleBar: host.native?.platform === 'darwin',
+  keyboardBar: host.native?.keyboardBar === true,
   setTitleBarHeight: (h) => host.native?.setTitleBarHeight(h),
 });
 const launcher = new Launcher(model, localPrefs, host);

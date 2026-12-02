@@ -15,6 +15,7 @@
 
 - Copying text with pictures puts the pictures on the clipboard as pictures too, so apps that don't take formatted text still get them along with the text.
 - Swipe two fingers left on a trackpad to hide the sidebar, and right to bring it back.
+- On an iPad, Aa, Checklist, Table, Picture and ✓ sit in iOS's own bar over the keys, so a split keyboard no longer covers them: they show above each half.
 - On an iPhone, the buttons are bigger and easier to hit: the header icons, the filter box and the checkboxes in a note, and New Folder and Settings now say what they are.
 - On a phone, opening a note leaves the keyboard down until you tap in the note, and the welcome screen's Open button is centred and full width.
 - Larger text on phones and tablets: notes are 18 px with narrower margins, and lists, headers and menus 16 px.

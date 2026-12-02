@@ -3,9 +3,11 @@ import ObjectiveC
 import UIKit
 import WebKit
 
-/// Capacitor's view controller with Puffinote's own file plugin, the web view's edge swipe for Back, and no form
-/// accessory bar over the keyboard.
+/// Capacitor's view controller with Puffinote's own file plugin, the web view's edge swipe for Back, no form
+/// accessory bar over the keyboard, and on iPad the keyboard bar's buttons in the shortcut bar.
 class MainViewController: CAPBridgeViewController {
+    private var shortcutBar: ShortcutBar?
+
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(PuffinoteFilesPlugin())
     }
@@ -16,6 +18,62 @@ class MainViewController: CAPBridgeViewController {
         webView?.allowsBackForwardNavigationGestures = true
         // The app's keyboard bar has its own ✓, so WebKit's ^ ∨ ✓ bar would only stack a second bar over the keys.
         if let webView { hideFormAccessoryBar(in: webView) }
+        // On iPad the keys have iOS's own shortcut bar, which follows each half of a split keyboard. The page draws
+        // no keyboard bar there (apps/ios/src/main.ts), so these buttons take its place.
+        if UIDevice.current.userInterfaceIdiom == .pad, let webView { shortcutBar = ShortcutBar(webView: webView) }
+    }
+}
+
+/// The keyboard bar's buttons in the iPad shortcut bar: Aa, Checklist, Table and Picture over the left of the keys
+/// and ✓ over the right. Each runs a command from the page's catalog, as the menu bar does in the desktop app.
+private final class ShortcutBar: NSObject {
+    private weak var webView: WKWebView?
+    private var leading: UIBarButtonItemGroup!
+    private var trailing: UIBarButtonItemGroup!
+
+    init(webView: WKWebView) {
+        self.webView = webView
+        super.init()
+        leading = UIBarButtonItemGroup(
+            barButtonItems: [
+                button("textformat", "Format", "shell.formatSheet"),
+                button("checklist", "Checklist", "format.task"),
+                button("tablecells", "Table", "insert.table"),
+                button("paperclip", "Picture", "insert.picture"),
+            ],
+            representativeItem: nil)
+        trailing = UIBarButtonItemGroup(
+            barButtonItems: [button("checkmark", "Hide Keyboard", "shell.hideKeyboard")], representativeItem: nil)
+        // WebKit sets its own form buttons in the bar when the note takes the keyboard, so ours go back in each time
+        // the keyboard comes up or changes shape (docked, split, floating).
+        let center = NotificationCenter.default
+        for name in [
+            UIResponder.keyboardWillShowNotification, UIResponder.keyboardDidShowNotification,
+            UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification,
+        ] {
+            center.addObserver(self, selector: #selector(apply), name: name, object: nil)
+        }
+        apply()
+    }
+
+    @objc private func apply() {
+        guard let item = webView?.inputAssistantItem else { return }
+        if item.leadingBarButtonGroups != [leading] { item.leadingBarButtonGroups = [leading] }
+        if item.trailingBarButtonGroups != [trailing] { item.trailingBarButtonGroups = [trailing] }
+    }
+
+    private func button(_ symbol: String, _ label: String, _ command: String) -> UIBarButtonItem {
+        let item = UIBarButtonItem(
+            image: UIImage(systemName: symbol),
+            primaryAction: UIAction { [weak self] _ in self?.run(command) })
+        item.accessibilityLabel = label
+        return item
+    }
+
+    /// The page hears it as a menu command (`onCommand` in apps/ios/src/main.ts).
+    private func run(_ command: String) {
+        webView?.evaluateJavaScript(
+            "dispatchEvent(new CustomEvent('puffinote-command', { detail: '\(command)' }))")
     }
 }
 

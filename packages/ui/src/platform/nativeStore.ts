@@ -61,6 +61,11 @@ export interface PuffinoteNative {
   trash(path: string): Promise<void>;
   /** Whether `trash` moves to an OS trash. Absent means it does (the desktop app). */
   readonly systemTrash?: boolean;
+  /**
+   * The OS shows the keyboard bar's buttons over the keys itself (the iPad's shortcut bar), and sends them as
+   * commands through `onCommand`. Absent means the page draws the keyboard bar.
+   */
+  readonly keyboardBar?: boolean;
   /** Show the file in Finder or the file manager. Absent where there is none (iOS). */
   reveal?(path: string): Promise<void>;
   /** Open the file in its default app. Absent where there is none (iOS). */

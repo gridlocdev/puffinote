@@ -16,6 +16,12 @@ const listen = (event: 'pause' | 'resume', fn: () => void): (() => void) => {
   };
 };
 
+/**
+ * An iPad: iOS puts the keyboard bar's buttons in its own shortcut bar there (MainViewController.swift). An iPad
+ * asks for desktop pages, so it says "Macintosh", but a Mac has no touch screen.
+ */
+const iPad = /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+
 /** The folder being watched, and who hears about it: coming back to the app makes them look again. */
 let watched: string | null = null;
 const listeners = new Set<(paths: readonly string[]) => void>();
@@ -35,12 +41,18 @@ const bridge: PuffinoteNative = {
       listeners.delete(cb);
     };
   },
+  keyboardBar: iPad,
   // iOS has no command line, Dock, title bar or menu bar.
   onOpenFolder: () => noop,
   setTitle: noop,
   setTitleBarHeight: noop,
   setMenu: noop,
-  onCommand: () => noop,
+  // The iPad shortcut bar's buttons run commands as a menu bar would.
+  onCommand(cb) {
+    const run = (e: Event) => cb((e as CustomEvent<string>).detail);
+    addEventListener('puffinote-command', run);
+    return () => removeEventListener('puffinote-command', run);
+  },
   // iOS never asks to close; it suspends the app. Going to the background is when Puffinote finishes saving.
   onCloseRequested: (fn) => listen('pause', fn),
   confirmClose: noop,

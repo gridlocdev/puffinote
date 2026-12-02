@@ -128,6 +128,11 @@ export interface ShellHost {
    * hidden, and Close Tab (⌘W) closes the window.
    */
   readonly singleFile?: boolean;
+  /**
+   * The OS draws the keyboard bar's buttons over the keys (the iPad's shortcut bar, which follows each half of a
+   * split keyboard), so the page draws no keyboard bar of its own (PRD §6.5).
+   */
+  readonly keyboardBar?: boolean;
 }
 
 /** Commands about a notebook's files, folders and tabs: hidden in a single-file window. */

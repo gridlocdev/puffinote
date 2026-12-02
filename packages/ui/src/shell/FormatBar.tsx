@@ -88,6 +88,9 @@ export function FormatControls({
   readonly state: EditorState;
 }) {
   if (!touch.value) return null;
+  // The OS has the keyboard bar's buttons over its keys: only Aa's sheet is the page's to show.
+  if (model.host.keyboardBar)
+    return model.formatSheet.value ? <FormatSheet model={model} state={state} /> : null;
   if (short.value && (model.formatSheet.value || editorFocused.value)) {
     return <FormatStrip model={model} state={state} />;
   }
