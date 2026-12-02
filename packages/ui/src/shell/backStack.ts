@@ -85,7 +85,7 @@ export function openLayers(model: ShellModel): number {
 }
 
 /**
- * Closes the top layer: the overlay, then the picture, then the Format sheet, then the iPad's tucked sidebar comes
+ * Closes the top layer, Back having taken it: the overlay, then the picture, then the Format sheet, then the iPad's tucked sidebar comes
  * back, or the phone's screen steps back.
  */
 export function closeTopLayer(model: ShellModel): void {
@@ -93,7 +93,7 @@ export function closeTopLayer(model: ShellModel): void {
   else if (model.preview.peek()) model.closePreview();
   else if (model.formatSheet.peek()) model.closeFormatSheet(false);
   else if (model.tuckedAway.peek()) model.untuckSidebar();
-  else model.phoneBack();
+  else model.phoneBack(true);
 }
 
 /** Starts Back closing layers on this page. Returns a function that stops. */

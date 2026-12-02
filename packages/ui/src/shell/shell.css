@@ -2403,7 +2403,14 @@ body {
   flex-direction: column;
   flex: 1;
   min-height: 0;
+}
+
+.pn-phone-slide-in {
   animation: pn-phone-in 0.22s ease-out;
+}
+
+.pn-phone-slide-back {
+  animation: pn-phone-back 0.22s ease-out;
 }
 
 @keyframes pn-phone-in {
@@ -2413,9 +2420,16 @@ body {
   }
 }
 
+@keyframes pn-phone-back {
+  from {
+    opacity: 0.4;
+    transform: translateX(-24px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pn-phone-screen {
-    animation: none;
+    animation: none !important;
   }
 }
 

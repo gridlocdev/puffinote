@@ -1313,9 +1313,20 @@ export class ShellModel {
     if (narrowScreen()) this.phoneScreen.value = 'notes';
   }
 
-  /** Back on a phone: the note goes back to its list, and the list to the folders (PRD §6.5). */
-  phoneBack(): void {
-    this.phoneScreen.value = this.phoneView.peek() === 'note' ? 'notes' : 'folders';
+  /**
+   * The phone screen Back's swipe brought to the front: the system's swipe slid it in already, so the app doesn't
+   * slide it in again. Null after ‹, whose screen the app slides in.
+   */
+  phoneSlidIn: PhoneScreen | null = null;
+
+  /**
+   * Back on a phone: the note goes back to its list, and the list to the folders (PRD §6.5). `swiped` when the
+   * browser's or the system's Back took it, which shows its own slide.
+   */
+  phoneBack(swiped = false): void {
+    const to = this.phoneView.peek() === 'note' ? 'notes' : 'folders';
+    this.phoneSlidIn = swiped ? to : null;
+    this.phoneScreen.value = to;
   }
 
   toggleSidebar(): void {

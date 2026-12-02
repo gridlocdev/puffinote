@@ -1,8 +1,11 @@
+import { useRef } from 'preact/hooks';
 import type { Notebook } from '../notebook/notebook.ts';
 import { Document, StatusBar } from './DocPane.tsx';
 import { Icon } from './Icon.tsx';
 import { LibraryNav, NoteList, Popover, scopeTitle } from './LibraryLayout.tsx';
-import type { ShellModel } from './shellModel.ts';
+import type { PhoneScreen, ShellModel } from './shellModel.ts';
+
+const DEPTH: Record<PhoneScreen, number> = { folders: 0, notes: 1, note: 2 };
 
 /**
  * A phone (PRD §6.5): the library's three columns as screens, one in front at a time, as Notes on iPhone has them.
@@ -10,9 +13,18 @@ import type { ShellModel } from './shellModel.ts';
  */
 export function PhoneLayout({ model, nb }: { readonly model: ShellModel; readonly nb: Notebook }) {
   const view = model.phoneView.value;
+  const last = useRef(view);
+  // A new screen slides in (shell.css), from the right going in and from the left going back; the key starts its
+  // animation again. One Back's swipe brought in has slid in already, with the system's own slide.
+  const slide =
+    view === last.current || view === model.phoneSlidIn
+      ? ''
+      : DEPTH[view] > DEPTH[last.current]
+        ? ' pn-phone-slide-in'
+        : ' pn-phone-slide-back';
+  last.current = view;
   return (
-    // A new screen slides in (shell.css); the key starts its animation again.
-    <div key={view} class={`pn-phone-screen pn-phone-${view}`}>
+    <div key={view} class={`pn-phone-screen pn-phone-${view}${slide}`}>
       {view === 'folders' && <FoldersScreen model={model} nb={nb} />}
       {view === 'notes' && <NotesScreen model={model} nb={nb} />}
       {view === 'note' && <NoteScreen model={model} nb={nb} />}

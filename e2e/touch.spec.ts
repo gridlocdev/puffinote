@@ -42,9 +42,15 @@ test.describe('On a phone', () => {
     await folders(page).getByRole('button', { name: 'Trips' }).tap();
     await expect(page.getByRole('heading', { name: 'Trips' })).toBeVisible();
     await openNote(page, 'Packing list');
-    // Back (the edge swipe in the iOS app) steps back the same way.
+    // Back (the edge swipe in the iOS app) steps back the same way. The swipe slides the screen in itself, so the
+    // app doesn't slide it in a second time; a tap on ‹ slides it in from the left, a note picked from the right.
+    await expect(page.locator('.pn-phone-screen')).toHaveClass(/pn-phone-slide-in/);
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'Trips' })).toBeVisible();
+    await expect(page.locator('.pn-phone-screen')).not.toHaveClass(/pn-phone-slide/);
+    await openNote(page, 'Packing list');
+    await page.getByRole('button', { name: /^Back to / }).tap();
+    await expect(page.locator('.pn-phone-screen')).toHaveClass(/pn-phone-slide-back/);
     await page.goBack();
     await expect(folders(page)).toBeVisible();
   });

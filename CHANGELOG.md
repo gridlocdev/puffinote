@@ -21,6 +21,7 @@
 
 ### Bugs fixed
 
+- On a phone, swiping back to the last screen no longer fades it in twice, and ‹ slides the screen in from the left.
 - The iPhone and iPad app shows the puffin icon and launch screen instead of blank placeholders.
 - Typing fast on an iPhone no longer drops letters.
 - On an iPad the app no longer runs under the status bar and the home indicator.
