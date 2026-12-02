@@ -295,7 +295,7 @@ test.describe('Pictures in your notes', () => {
       .toContain('![A small orange square](square.png)\n![A small orange square](square.png)');
   });
 
-  test('copying text with a picture puts the picture itself on the clipboard, not its link', async ({
+  test('copying text with a picture puts the picture itself on the clipboard, with the text', async ({
     seed,
     page,
   }) => {
@@ -310,19 +310,22 @@ test.describe('Pictures in your notes', () => {
       page.evaluate(async () => {
         // Read again while the pictures are still being written: the clipboard changes under the first read.
         const [item] = await navigator.clipboard.read().catch(() => []);
-        if (!item?.types.includes('text/html')) return { html: '', text: '' };
+        const types = item?.types.toSorted().join(' ') ?? '';
+        if (!item?.types.includes('text/html')) return { html: '', text: '', types };
         try {
           const text = item.types.includes('text/plain')
             ? await (await item.getType('text/plain')).text()
             : '';
-          return { html: await (await item.getType('text/html')).text(), text };
+          return { html: await (await item.getType('text/html')).text(), text, types };
         } catch {
-          return { html: '', text: '' };
+          return { html: '', text: '', types };
         }
       });
-    let copied = { html: '', text: '' };
+    let copied = { html: '', text: '', types: '' };
     await expect.poll(async () => (copied = await read()).html).toContain('<img src="data:image/png;base64,');
-    const { html, text } = copied;
+    const { html, text, types } = copied;
+    // The picture as an image too, for apps that paste pictures but not formatted text.
+    expect(types).toBe('image/png text/html text/plain');
     expect(html).toContain('<li>Boots</li>');
     expect(html).not.toContain('src="square.png"');
     expect(text).toContain('![A small orange square](square.png)');

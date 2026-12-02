@@ -9,7 +9,7 @@ import { markdownCommandSpecs } from '../editor/editorCommands.ts';
 import type { EditorMenuPoint } from '../editor/MarkdownEditor.tsx';
 import type { EditorState } from '../editor/editorState.ts';
 import { embedRefName, isPictureToken, pictureWithUrlAt, type PictureAt } from '../editor/reveal.ts';
-import { onlyPicture } from '../editor/copy.ts';
+import { pictureRefs } from '../editor/copy.ts';
 import { findAll, matchAt, matchFrom, replaceAllEdit, type TextRange } from '../editor/find.ts';
 import { sidebarPanels, type LibraryScope, type Notebook, type SidebarPanel } from '../notebook/notebook.ts';
 import type { Tab } from '../notebook/tab.ts';
@@ -1107,18 +1107,25 @@ export class ShellModel {
     const nb = this.notebook.peek();
     if (!nb || typeof ClipboardItem === 'undefined') return;
     const html = nb.transfer.copyHtml(notePath, markdown).then((h) => new Blob([h], { type: 'text/html' }));
+    const png = (ref: string) => {
+      const file = this.pictureFile(ref, notePath);
+      return this.picturePng(file ?? nb.pictures.resolve(notePath, ref), file !== null);
+    };
+    const refs = pictureRefs(markdown);
     const types: Record<string, Blob | Promise<Blob>> = {
       'text/plain': new Blob([markdown], { type: 'text/plain' }),
       'text/html': html,
     };
-    // A selection that is one picture also copies the picture itself, so apps that take a picture get it.
-    const ref = onlyPicture(markdown);
-    if (ref !== null) {
-      const file = this.pictureFile(ref, notePath);
-      types['image/png'] = this.picturePng(file ?? nb.pictures.resolve(notePath, ref), file !== null);
-    }
-    const item = new ClipboardItem(types);
-    navigator.clipboard.write([item]).catch(() => {
+    // The pictures themselves go along too, for apps that paste pictures but not formatted text: the first with
+    // the text, so an app that takes one picture gets it, and where the clipboard holds several items (Safari and
+    // iOS) each further picture in an item of its own, so Notes or Mail paste the text and every picture.
+    if (refs.length > 0) types['image/png'] = png(refs[0]!);
+    const first = new ClipboardItem(types);
+    const rest = refs.slice(1).map((ref) => new ClipboardItem({ 'image/png': png(ref) }));
+    const write = (items: ClipboardItem[]) => navigator.clipboard.write(items);
+    // A clipboard that takes one item only (Chromium) refuses several: the formatted text still carries them all.
+    const written = rest.length > 0 ? write([first, ...rest]).catch(() => write([first])) : write([first]);
+    written.catch(() => {
       if (this.notebook.peek() === nb) {
         nb.notify('error', 'Puffinote couldn’t copy the pictures. The text was copied without them.');
       }

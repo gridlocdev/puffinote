@@ -13,6 +13,7 @@
 
 ### Improvements
 
+- Copying text with pictures puts the pictures on the clipboard as pictures too, so apps that don't take formatted text still get them along with the text.
 - Swipe two fingers left on a trackpad to hide the sidebar, and right to bring it back.
 - On a phone, opening a note leaves the keyboard down until you tap in the note, and the welcome screen's Open button is centred and full width.
 - Larger text on phones and tablets: notes are 18 px with narrower margins, and lists, headers and menus 16 px.

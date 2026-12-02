@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { onlyPicture, selectionHtml, showsPictures } from '../src/editor/copy.ts';
+import { pictureRefs, selectionHtml, showsPictures } from '../src/editor/copy.ts';
 
 describe('formatted copy (PRD §10.1)', () => {
   it('renders the selection as formatted text', () => {
@@ -14,12 +14,11 @@ describe('formatted copy (PRD §10.1)', () => {
     expect(showsPictures('[link](p.png)')).toBe(false);
   });
 
-  it('knows when a selection is one picture and nothing else, to copy the picture itself', () => {
-    expect(onlyPicture('![a](p.png)')).toBe('p.png');
-    expect(onlyPicture('\n![a](<my p.png>)\n')).toBe('my p.png');
-    expect(onlyPicture('![[p.png]]')).toBe('[[p.png]]');
-    expect(onlyPicture('x ![a](p.png)')).toBeNull();
-    expect(onlyPicture('![a](p.png)\n![b](q.png)')).toBeNull();
-    expect(onlyPicture('![a](p.png')).toBeNull();
+  it('lists every picture in a selection, to copy the pictures themselves with the text', () => {
+    expect(pictureRefs('![a](p.png)')).toEqual(['p.png']);
+    expect(pictureRefs('\n![a](<my p.png>)\n')).toEqual(['my p.png']);
+    expect(pictureRefs('Some text ![a](p.png) and\n![[q.png]]\nmore')).toEqual(['p.png', '[[q.png]]']);
+    expect(pictureRefs('just text, `![a](p.png)` in code')).toEqual([]);
+    expect(pictureRefs('![a](p.png')).toEqual([]);
   });
 });
