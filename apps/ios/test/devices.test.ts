@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { installTargets } from '../scripts/install-devices.ts';
+import { installTargets } from '../scripts/devices.ts';
 
 const device = (name: string, udid: string, platform: string, reality: string, pairingState = 'paired') => ({
   deviceProperties: { name },
@@ -7,7 +7,7 @@ const device = (name: string, udid: string, platform: string, reality: string, p
   connectionProperties: { pairingState },
 });
 
-describe('the devices `just install-ios` installs on', () => {
+describe('the devices `just install-ios` and `just uninstall-ios` act on', () => {
   it('takes every paired iPhone and iPad, and no simulator, Apple TV or unpaired device', () => {
     const json = JSON.stringify({
       result: {

@@ -169,7 +169,14 @@ open-ios: build-ios
 [group('build')]
 [macos]
 install-ios: build-ios
-    node apps/ios/scripts/install-devices.ts
+    node apps/ios/scripts/devices.ts install
+
+# Remove the iOS app from every paired iPhone and iPad, with its own notes folder on each (asks first; --yes skips).
+[group('build')]
+[macos]
+[positional-arguments]
+uninstall-ios *args:
+    node apps/ios/scripts/devices.ts uninstall "$@"
 
 # Render the app icon (apps/desktop/assets/icon.svg) into apps/desktop/build. Needs Inkscape; commit the results.
 [group('build')]

@@ -137,6 +137,7 @@ You need a Mac with Xcode and an iOS simulator runtime (Xcode, Settings, Compone
 just build-ios    # build the web client and the bridge, then copy them into apps/ios/ios
 just open-ios     # the same, then open the Xcode project: pick a simulator or your iPhone and press Run
 just install-ios  # the same, then build and install on every iPhone and iPad paired with this Mac
+just uninstall-ios  # remove it from them again, with its own notes folder on each (asks first)
 ```
 
 - To run it on your own iPhone, put your Apple team in `apps/ios/ios/signing.local.xcconfig` as `DEVELOPMENT_TEAM = <team ID>`. The file is gitignored; never put a team ID, signing identity or provisioning profile in the project itself (`apps/ios/test/project.test.ts` checks).
