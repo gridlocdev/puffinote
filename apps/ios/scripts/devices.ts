@@ -64,7 +64,7 @@ function eachDevice(targets: readonly Target[], verb: string, step: (t: Target) 
     console.log(`\n== ${t.name}`);
     if (!step(t)) failed.push(t.name);
   }
-  console.log(`\n${verb} on ${targets.length - failed.length} of ${targets.length} devices.`);
+  console.log(`\n${verb} ${targets.length - failed.length} of ${targets.length} devices.`);
   if (failed.length > 0) {
     // One device asleep or off the network shouldn't stop the others.
     console.error(`Not done on ${failed.join(', ')}. Unlock it, keep it on the same Wi-Fi, and run again.`);
@@ -76,7 +76,7 @@ function install(targets: readonly Target[]): void {
   const project = fileURLToPath(new URL('../ios/App/', import.meta.url));
   const derived = fileURLToPath(new URL('../ios/DerivedData/', import.meta.url));
   const app = join(derived, 'Build/Products/Debug-iphoneos/App.app');
-  eachDevice(targets, 'Installed', (t) => {
+  eachDevice(targets, 'Installed on', (t) => {
     // Building for the device itself lets Xcode add a new device to the signing profile.
     const build = spawnSync(
       'xcodebuild',
@@ -122,7 +122,7 @@ async function uninstall(targets: readonly Target[], confirmed: boolean): Promis
   }
   eachDevice(
     targets,
-    'Removed',
+    'Removed from',
     (t) =>
       spawnSync('xcrun', ['devicectl', 'device', 'uninstall', 'app', '--device', t.udid, config.appId], {
         stdio: 'inherit',
