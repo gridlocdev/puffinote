@@ -7,6 +7,7 @@ import {
   followKeyboard,
   followLongPress,
   followSidebarSwipe,
+  followTrackpadSwipe,
   localPrefs,
   pickImportFiles,
   Shell,
@@ -54,10 +55,11 @@ const launcher = new Launcher(model, localPrefs, host);
 document.documentElement.dataset.host = host.kind;
 // Phones and touch screens (PRD §6.5): the page sizes itself above the on-screen keyboard, a long press opens
 // a context menu, a swipe hides or brings back the sidebar, and Back closes what is open over the note. The
-// desktop app has no Back.
+// desktop app has no Back. Two fingers swiped sideways on a trackpad hide or bring back the sidebar too.
 followKeyboard();
 followLongPress();
 followSidebarSwipe(model);
+followTrackpadSwipe(model);
 if (!host.native || host.native.platform === 'ios') followBack(model);
 
 const app = document.getElementById('app')!;

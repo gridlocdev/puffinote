@@ -129,7 +129,7 @@ export { pickImportFiles } from './shell/importPicker.ts';
 export { Shell } from './shell/Shell.tsx';
 export { followBack } from './shell/backStack.ts';
 export { followKeyboard, followLongPress } from './shell/touch.ts';
-export { followSidebarSwipe } from './shell/sidebarSwipe.ts';
+export { followSidebarSwipe, followTrackpadSwipe } from './shell/sidebarSwipe.ts';
 export {
   type MenuItem,
   type Overlay,

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { EDGE_PX, SWIPE_PX, swipeAction, type SwipeInput } from '../src/shell/sidebarSwipe.ts';
+import {
+  EDGE_PX,
+  SWIPE_PX,
+  swipeAction,
+  TRACKPAD_PX,
+  trackpadAction,
+  type SwipeInput,
+  type TrackpadGesture,
+} from '../src/shell/sidebarSwipe.ts';
 
 const swipe = (s: Partial<SwipeInput>): SwipeInput => ({
   dx: 0,
@@ -49,5 +57,34 @@ describe('a swipe on an iPad (PRD §6.5)', () => {
     expect(swipeAction(swipe({ ...tucked, startX: 0, zone: 'note' }))).toBeNull();
     expect(swipeAction(swipe({ ...tucked, startX: 400, zone: 'note' }))).toBe('show');
     expect(swipeAction(swipe({ ...tucked, startX: 40, zone: 'rail' }))).toBe('show');
+  });
+});
+
+const pad = (g: Partial<TrackpadGesture>): TrackpadGesture => ({
+  deltaX: 0,
+  deltaY: 0,
+  zone: 'note',
+  scrollsLeft: false,
+  scrollsRight: false,
+  ...g,
+});
+
+describe('two fingers on a trackpad (PRD §6.5)', () => {
+  it('hide the sidebar moving left, and bring it back moving right over the note or the rail', () => {
+    expect(trackpadAction(pad({ deltaX: TRACKPAD_PX }), true)).toBe('hide');
+    expect(trackpadAction(pad({ deltaX: TRACKPAD_PX, zone: 'sidebar' }), true)).toBe('hide');
+    expect(trackpadAction(pad({ deltaX: -TRACKPAD_PX }), false)).toBe('show');
+    expect(trackpadAction(pad({ deltaX: -TRACKPAD_PX, zone: 'rail' }), false)).toBe('show');
+    expect(trackpadAction(pad({ deltaX: -TRACKPAD_PX, zone: 'sidebar' }), true)).toBeNull();
+  });
+
+  it('wait for a long enough, mostly sideways travel', () => {
+    expect(trackpadAction(pad({ deltaX: TRACKPAD_PX - 5 }), true)).toBeNull();
+    expect(trackpadAction(pad({ deltaX: TRACKPAD_PX * 2, deltaY: TRACKPAD_PX * 1.5 }), true)).toBeNull();
+  });
+
+  it('scroll a long line instead, while it can still go that way', () => {
+    expect(trackpadAction(pad({ deltaX: TRACKPAD_PX, scrollsRight: true }), true)).toBeNull();
+    expect(trackpadAction(pad({ deltaX: -TRACKPAD_PX, scrollsLeft: true }), false)).toBeNull();
   });
 });

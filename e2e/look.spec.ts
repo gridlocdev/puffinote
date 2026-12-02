@@ -181,6 +181,24 @@ test.describe('Two layouts', () => {
     await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
   });
 
+  test('two fingers swiped sideways on a trackpad hide the sidebar and bring it back', async ({ page }) => {
+    await openNote(page, 'welcome');
+    const tree = page.getByRole('tree', { name: 'Files' });
+    await expect(tree).toBeVisible();
+    const note = (await page.getByRole('main').boundingBox())!;
+    await page.mouse.move(note.x + note.width / 2, note.y + note.height / 2);
+    // Fingers moving left: the wheel's deltaX grows. One gesture, momentum and all, does one thing.
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(30, 0);
+    await expect(tree).toHaveCount(0);
+    await page.waitForTimeout(400);
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(-30, 0);
+    await expect(tree).toBeVisible();
+    // Scrolling down the note is not a swipe.
+    await page.waitForTimeout(400);
+    for (let i = 0; i < 12; i++) await page.mouse.wheel(10, 60);
+    await expect(tree).toBeVisible();
+  });
+
   test('the window holds the whole shell, with nothing below the bottom edge', async ({ page }) => {
     await openNote(page, 'welcome');
     const fits = await page.evaluate(() => {

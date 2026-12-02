@@ -23,6 +23,8 @@ The **Layout** setting picks one of two layouts:
 - **Icon rail:** an icon rail with a floating panel (Files, Filter, Search, Outline and Recent) and notes in tabs. Drag tabs to reorder them, and `⌘`-click or `Ctrl`-click several to close, pin or move them together.
 - **Library:** a library of folders beside a list of notes, one note at a time.
 
+On a Mac trackpad, swipe two fingers left to hide the sidebar and right to bring it back.
+
 ## Finding things
 
 `⌘O` opens any file by name. The sidebar searches every note, filters the tree by name, and outlines the open note. Right-click a tab or a search result and choose **Show in Sidebar** to find it in the file tree. `⌘K` opens the command menu, which lists every command with its shortcut, and everything works from the keyboard. Keyboard Shortcuts (`⇧⌘/`, or the Help menu) lists them all, and Press a Key shows which command any shortcut runs. See [Controls](controls.md) for every shortcut.

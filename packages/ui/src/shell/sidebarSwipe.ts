@@ -5,7 +5,8 @@
  * way (a long line) scrolls instead, a finger on a tab drags the tab, and one on the caret or the selection
  * moves it. A sidebar tucked away for a note holds a Back entry, so the edge
  * there is Back's: the iOS app's edge swipe and Safari's take it, and this leaves it to them. A phone has its own
- * screens and Back.
+ * screens and Back. On a Mac's trackpad, two fingers swiped sideways do the same, with the same rules
+ * (`followTrackpadSwipe`).
  */
 import type { ShellModel } from './shellModel.ts';
 import { editorFocused, LONG_PRESS_MS, movedPast, phone } from './touch.ts';
@@ -91,6 +92,68 @@ function sideScroll(el: Element): { scrollsLeft: boolean; scrollsRight: boolean 
     if (at.scrollLeft + at.clientWidth < at.scrollWidth - 1) scrollsRight = true;
   }
   return { scrollsLeft, scrollsRight };
+}
+
+/** How far two fingers travel sideways on a trackpad, in wheel pixels, before it is a swipe. */
+export const TRACKPAD_PX = 120;
+/** A pause this long between wheel events ends one trackpad gesture (and its momentum). */
+export const TRACKPAD_GAP_MS = 250;
+
+export interface TrackpadGesture {
+  /** Wheel travel so far: positive deltaX is fingers moving left. */
+  readonly deltaX: number;
+  readonly deltaY: number;
+  readonly zone: SwipeZone;
+  readonly scrollsLeft: boolean;
+  readonly scrollsRight: boolean;
+}
+
+/**
+ * What a trackpad gesture's travel so far does to the sidebar: fingers moving left hide it, as a finger does on
+ * an iPad, and right brings it back. There is no screen edge on a trackpad, so bringing it back needs the note
+ * or the rail under the pointer.
+ */
+export function trackpadAction(g: TrackpadGesture, shown: boolean): 'hide' | 'show' | null {
+  const scale = SWIPE_PX / TRACKPAD_PX;
+  return swipeAction({
+    dx: -g.deltaX * scale,
+    dy: -g.deltaY * scale,
+    startX: Number.POSITIVE_INFINITY,
+    zone: g.zone,
+    shown,
+    tucked: false,
+    scrollsLeft: g.scrollsLeft,
+    scrollsRight: g.scrollsRight,
+  });
+}
+
+/** Starts two-finger trackpad swipes for the sidebar on this page. Returns a function that stops. */
+export function followTrackpadSwipe(model: ShellModel, target: EventTarget = document): () => void {
+  let gesture: (TrackpadGesture & { at: number; done: boolean }) | null = null;
+  const wheel = (e: Event) => {
+    const w = e as WheelEvent;
+    // A pinch (ctrlKey), a shifted mouse wheel or a line-stepping wheel is not a swipe.
+    if (w.ctrlKey || w.shiftKey || w.deltaMode !== 0 || !(w.target instanceof Element)) return;
+    if (!gesture || w.timeStamp - gesture.at > TRACKPAD_GAP_MS) {
+      gesture = { deltaX: 0, deltaY: 0, zone: zoneOf(w.target), ...sideScroll(w.target), at: 0, done: false };
+    }
+    gesture = {
+      ...gesture,
+      deltaX: gesture.deltaX + w.deltaX,
+      deltaY: gesture.deltaY + w.deltaY,
+      at: w.timeStamp,
+    };
+    if (gesture.done) return;
+    const nb = model.notebook.peek();
+    if (!nb || phone.peek() || model.host.singleFile || model.overlay.peek()) return;
+    const action = trackpadAction(gesture, model.panelShown(nb));
+    if (!action) return;
+    // The rest of this gesture, its momentum included, does nothing more.
+    gesture = { ...gesture, done: true };
+    model.toggleSidebar();
+  };
+  target.addEventListener('wheel', wheel, { capture: true, passive: true });
+  return () => target.removeEventListener('wheel', wheel, true);
 }
 
 /** Starts the sidebar's swipes on this page. Returns a function that stops. */

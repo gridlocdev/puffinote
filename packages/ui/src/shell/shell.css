@@ -2044,6 +2044,12 @@ input:disabled {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Two fingers swiped sideways show or hide the sidebar (sidebarSwipe.ts), not the browser's Back and Forward. */
+html,
+body {
+  overscroll-behavior-x: none;
+}
+
 .pn-panel,
 .pn-document,
 .pn-dialog-body,
