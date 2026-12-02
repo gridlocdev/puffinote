@@ -6,7 +6,7 @@ Puffinote is a notes app for a folder of Markdown files. A notebook is a folder,
 
 ## Formatting as you type
 
-Headings, emphasis, lists, quotes, tables and pictures show formatted. The Markdown markers stay hidden until the caret reaches them. Switch to **Formatted** to see every marker, or **Raw** for the plain source; **Rich** goes back to the live preview. The view switcher is at the right of the status bar, and on a phone in the **⋯** Note Actions menu.
+Headings, emphasis, lists, quotes, tables and pictures show formatted, and in **Rich** view the Markdown never shows, even where you type: tables are a grid of cells you edit in place, and tapping a link offers Open Link, Edit Link… and Remove Link. Switch to **Formatted** to see every marker, or **Raw** for the plain source. The view switcher is at the right of the status bar, and on a phone in the **⋯** Note Actions menu.
 
 ## Tasks with three states
 

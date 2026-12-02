@@ -1,5 +1,4 @@
-import { parseLinePrefix, renderHtmlBody } from '@puffinote/markdown';
-import { TextDocument } from '@puffinote/text';
+import { parseLinePrefix } from '@puffinote/markdown';
 import { memo } from 'preact/compat';
 import { useRef, useState } from 'preact/hooks';
 import { after, type Cancel } from '../schedule.ts';
@@ -22,7 +21,13 @@ export const LineView = memo(function LineView(p: LineViewProps) {
       data-length={r.length}
       style={r.collapsed ? { display: 'none' } : undefined}
     >
-      {hang > 0 ? (
+      {r.className.includes('pn-tablecells') ? (
+        tableCells(p.text, r.segments).map((cell) => (
+          <span key={cell.from} class="pn-cell">
+            {cell.segments.map(view)}
+          </span>
+        ))
+      ) : hang > 0 ? (
         <>
           {r.segments.slice(0, hang).map(view)}
           {/* The item's text, in a column of its own so wrapped rows line up with it (PRD §10.2). */}
@@ -75,6 +80,27 @@ function CopyCodeButton({ code }: { readonly code: string }) {
       <span aria-live="polite">{said ?? 'Copy'}</span>
     </button>
   );
+}
+
+/**
+ * A table row's segments split into its cells at the hidden pipes, for Rich view's grid (PRD §10.2). The empty
+ * runs before a leading pipe and after a trailing one aren't cells.
+ */
+export function tableCells(
+  text: string,
+  segments: readonly Segment[],
+): { readonly from: number; readonly segments: readonly Segment[] }[] {
+  const cells: { from: number; segments: Segment[] }[] = [{ from: 0, segments: [] }];
+  let pipes = 0;
+  for (const s of segments) {
+    if (s.concealed && !s.deco && s.to === s.from + 1 && text[s.from] === '|') {
+      pipes++;
+      cells.push({ from: s.to, segments: [] });
+    } else cells[cells.length - 1]!.segments.push(s);
+  }
+  if (pipes > 0 && cells[0]!.segments.length === 0) cells.shift();
+  if (pipes > 0 && cells.length > 1 && cells[cells.length - 1]!.segments.length === 0) cells.pop();
+  return cells;
 }
 
 /**
@@ -174,17 +200,3 @@ function SegmentView({
     </span>
   );
 }
-
-/** A block drawn as a whole while the caret is outside it: a table. Clicking it reveals its source. */
-export const BlockWidget = memo(function BlockWidget({ line, source }: { line: number; source: string }) {
-  const html = renderHtmlBody(TextDocument.fromString(source));
-  return (
-    <div
-      class="pn-line pn-widget"
-      data-line={line}
-      data-length={0}
-      data-widget=""
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
-  );
-});

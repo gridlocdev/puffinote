@@ -23,6 +23,7 @@
 | Start / end of the row       | `⌘←` / `⌘→`              | `Home` / `End`                        |
 | Up / down a screen           | `PageUp` / `PageDown`    | `PageUp` / `PageDown`                 |
 | Open a link                  | `⌘`-click                | `Ctrl`-click                          |
+| Link menu in Rich view       | click it                 | click it                              |
 | Preview a picture            | click it                 | click it                              |
 
 In the file tree and the Outline and Recent panels, `↑` / `↓` move the current item, `Home` and `End` go to the first and last, and `Enter` opens it. Each is one stop for `Tab`. In the file tree, `Shift`-click or `⇧↑` / `⇧↓` selects every row from the last one clicked, and `⌘`-click or `Ctrl`-click adds or takes out one row; Delete…, `⌘⌫`, Move To…, Open and a drag then act on all of them. While the file tree or the note list has the keyboard, `⌘Z` / `⇧⌘Z` (`Ctrl+Z` / `Ctrl+Shift+Z` or `Ctrl+Y`) undo and redo the last rename, move, new note or folder, delete, import or restore; in a note they undo its text. In the tab bar, `⌘`-click or `Ctrl`-click selects several tabs, and `⌘W`, Pin Tab and a drag act on all of them. Drag a tab to move it.

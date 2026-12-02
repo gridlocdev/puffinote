@@ -92,6 +92,8 @@ export function Document(props: { readonly model: ShellModel; readonly nb: Noteb
           sortTasks={nb.config.settings.value.sortCheckedTasks}
           onContextMenu={(at) => model.openEditorMenu(at)}
           onOpenPicture={(picture) => model.openPreview(picture)}
+          onAskLink={(current) => model.askLink(current)}
+          onLinkMenu={(at, items) => model.openLinkMenu(at, items)}
           onFollowLink={(href) => {
             model.followLink(path, href).catch(model.report);
           }}

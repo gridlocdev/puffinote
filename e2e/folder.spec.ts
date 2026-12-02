@@ -217,7 +217,7 @@ test.describe('Keeping up with the folder', () => {
     expect(readData('Café ☕ notes.md')).toBe('Theirs.\n');
     await expect(page.getByRole('main').getByText(/Mine\./)).toBeVisible();
     await page.getByRole('button', { name: 'Keep My Version' }).click();
-    await expect.poll(() => readData('Café ☕ notes.md')).toMatch(/^Mine\. # Café/);
+    await expect.poll(() => readData('Café ☕ notes.md')).toMatch(/^# Mine\. Café/);
     await expect(page.getByText('changed on disk since you opened it.')).toBeHidden();
     await expect(editor(page)).toBeAttached();
   });

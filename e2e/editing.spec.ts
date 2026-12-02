@@ -118,6 +118,47 @@ test.describe('Formatting as you type', () => {
     await expect(preview).toBeHidden();
   });
 
+  test('Rich view keeps Markdown hidden at the caret, and a click on a link offers to edit it', async ({
+    page,
+  }) => {
+    const main = page.getByRole('main');
+    await main.getByText('made up').click();
+    await expect(main.getByText('**made up**')).toBeHidden();
+    await main.getByText('link', { exact: true }).click();
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Open Link' })).toBeVisible();
+    await menu.getByRole('menuitem', { name: 'Edit Link…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Edit Link' });
+    await expect(dialog.getByLabel('Address')).toHaveValue('https://example.com');
+    await dialog.getByLabel('Text').fill('site');
+    await dialog.getByRole('button', { name: 'OK' }).click();
+    await letAutosave(page);
+    await expect.poll(() => readData('Welcome.md')).toContain('and a [site](https://example.com).');
+    await expect(main.locator('.pn-line', { hasText: 'This notebook' })).not.toContainText('](');
+  });
+
+  test('a table in Rich view is a grid of cells edited in place, and cells never merge', async ({ page }) => {
+    await page.getByRole('main').getByText('A quote to end on.').click();
+    await page.keyboard.press('ControlOrMeta+ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    for (const row of ['| Item | Qty |', '| - | - |', '| Tent | 1 |']) {
+      await page.keyboard.type(row);
+      await page.keyboard.press('Enter');
+    }
+    const cells = page.locator('.pn-tablecells .pn-cell');
+    await expect(cells).toHaveText(['Item', 'Qty', 'Tent', '1']);
+    await expect(page.locator('.pn-tablerow')).not.toContainText(['|']);
+    // Backspace at the end of the last cell deletes its text, then stops at the cell's edge.
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.press('Backspace');
+    await page.keyboard.type('2');
+    await letAutosave(page);
+    await expect.poll(() => readData('Welcome.md')).toContain('| Tent | 2 |');
+  });
+
   test('Enter at the end of a task starts the next task', async ({ page }) => {
     await page.getByRole('main').getByText('Water the ferns').click();
     await page.keyboard.press('End');
@@ -153,7 +194,7 @@ test.describe('Formatting as you type', () => {
     await expect(name).toBeFocused();
     await page.keyboard.press('Escape');
     await letAutosave(page);
-    await expect.poll(() => readData('Welcome.md')).toMatch(/^x/);
+    await expect.poll(() => readData('Welcome.md')).toMatch(/^# xWelcome/);
   });
 });
 

@@ -20,6 +20,7 @@ import {
   type Edit,
 } from './commands.ts';
 import type { EditorState } from './editorState.ts';
+import { askAndWriteLink, type AskLink } from './links.ts';
 import { pickPictures } from './pickPictures.ts';
 import type { ViewMode } from './reveal.ts';
 import type { Selection, TextDocument } from '@puffinote/text';
@@ -38,6 +39,11 @@ export interface EditorCommandTarget {
    * on-screen keyboard would come up over the note, or over the Format sheet the command was run from.
    */
   readonly keepKeyboardDown?: () => boolean;
+  /**
+   * Ask for a link's text and address: Insert Link in Rich view, where a link's address is hidden, uses it
+   * instead of typing `[]()` (PRD §10.3). Without it the command writes the Markdown.
+   */
+  readonly askLink?: () => AskLink | undefined;
 }
 
 /**
@@ -379,7 +385,12 @@ export function markdownCommandSpecs(target: EditorCommandTarget): CommandSpec[]
       shortcut: 'mod+alt+k',
       icon: 'link',
       enabled: has,
-      run: edit(linkEdit),
+      run: () => {
+        const s = target.state();
+        const ask = target.askLink?.();
+        if (s?.mode.value === 'live' && ask) void askAndWriteLink(s, ask, null).then(focus, focus);
+        else edit(linkEdit)();
+      },
     },
     {
       id: 'insert.codeBlock',

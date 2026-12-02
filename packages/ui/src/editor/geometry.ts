@@ -343,9 +343,6 @@ export function hitTest(
   const line = Number(lineEl.getAttribute('data-line'));
   const length = Number(lineEl.getAttribute('data-length') ?? '0');
 
-  // A widget (a table, an image block) maps to its first line.
-  if (lineEl.hasAttribute('data-widget')) return { line, col: 0 };
-
   const target = document.elementFromPoint(cx, cy);
   const deco = target?.closest<HTMLElement>('[data-deco]');
   if (deco && lineEl.contains(deco)) {

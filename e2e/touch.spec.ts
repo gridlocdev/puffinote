@@ -148,7 +148,8 @@ test.describe('On a phone', () => {
     await expect(editor(page)).toBeFocused();
     const bar = page.getByRole('toolbar', { name: 'Formatting' });
     await bar.getByRole('button', { name: 'Table' }).tap();
-    await expect(page.getByRole('main').getByText('| --- | --- |')).toBeVisible();
+    // Rich view draws it as cells, its pipes and delimiter row hidden.
+    await expect(page.getByRole('main').locator('.pn-tablecells').first()).toBeVisible();
     await expect(editor(page)).toBeFocused();
 
     await bar.getByRole('button', { name: 'Format' }).tap();

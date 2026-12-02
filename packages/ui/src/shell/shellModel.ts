@@ -6,7 +6,8 @@ import { formatShortcut, isMac, parseShortcut } from '../commands/shortcut.ts';
 import { outlineOf } from '@puffinote/markdown';
 import { removeRangeEdit } from '../editor/commands.ts';
 import { markdownCommandSpecs } from '../editor/editorCommands.ts';
-import type { EditorMenuPoint } from '../editor/MarkdownEditor.tsx';
+import type { EditorMenuPoint, LinkMenuItem } from '../editor/MarkdownEditor.tsx';
+import type { LinkFields } from '../editor/links.ts';
 import type { EditorState } from '../editor/editorState.ts';
 import { embedRefName, isPictureToken, pictureWithUrlAt, type PictureAt } from '../editor/reveal.ts';
 import { pictureRefs } from '../editor/copy.ts';
@@ -80,6 +81,11 @@ export type Overlay =
   | { readonly kind: 'trash'; readonly items: readonly TrashItem[] }
   | { readonly kind: 'prompt'; readonly options: PromptOptions; readonly done: (v: string | null) => void }
   | { readonly kind: 'confirm'; readonly options: ConfirmOptions; readonly done: (v: string) => void }
+  | {
+      readonly kind: 'link';
+      readonly current: LinkFields;
+      readonly done: (v: LinkFields | null) => void;
+    }
   | {
       readonly kind: 'menu';
       readonly x: number;
@@ -335,6 +341,7 @@ export class ShellModel {
       input: () => document.querySelector<HTMLElement>('.pn-shell-main .pn-input'),
       sortTasks: () => this.notebook.peek()?.config.settings.peek().sortCheckedTasks ?? false,
       keepKeyboardDown: touchScreen,
+      askLink: () => (current) => this.askLink(current),
     });
     // Undo and Redo are the shell's: with the file list in front they take back file actions (PRD §6.1).
     const undo = markdown.filter((s) => UNDO_IDS.has(s.id)).map((s) => this.undoByFocus(s));
@@ -483,7 +490,7 @@ export class ShellModel {
   /** Whether a prompt or confirm is up: a question someone is waiting on. */
   get asking(): boolean {
     const kind = this.overlay.peek()?.kind;
-    return kind === 'prompt' || kind === 'confirm';
+    return kind === 'prompt' || kind === 'confirm' || kind === 'link';
   }
 
   prompt(options: PromptOptions): Promise<string | null> {
@@ -501,6 +508,29 @@ export class ShellModel {
       };
       this.open(overlay);
     });
+  }
+
+  /** Ask for a link's text and address (PRD §10.3). Resolves null on Cancel. */
+  askLink(current: LinkFields): Promise<LinkFields | null> {
+    return new Promise((resolve) => {
+      let answered = false;
+      const overlay: Overlay = {
+        kind: 'link',
+        current,
+        done: (v) => {
+          if (answered) return;
+          answered = true;
+          if (this.overlay.peek() === overlay) this.close();
+          resolve(v);
+        },
+      };
+      this.open(overlay);
+    });
+  }
+
+  /** A link's tap menu in the note (PRD §10.3). */
+  openLinkMenu(at: { x: number; y: number }, items: readonly LinkMenuItem[]): void {
+    this.open({ kind: 'menu', x: at.x, y: at.y, items });
   }
 
   confirm(options: ConfirmOptions): Promise<string> {
@@ -1933,7 +1963,7 @@ export function revealLabel(): string {
 
 /** Answer a prompt or confirm that is going away unanswered: a prompt with null, a confirm with 'cancel'. */
 function cancelDialog(o: Overlay): void {
-  if (o.kind === 'prompt') o.done(null);
+  if (o.kind === 'prompt' || o.kind === 'link') o.done(null);
   else if (o.kind === 'confirm') o.done('cancel');
 }
 

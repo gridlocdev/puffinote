@@ -30,12 +30,9 @@ function render(
   const model = MarkdownModel.build(doc);
   const blocks = blocksOf(model);
   const block = blockAtLine(blocks, line);
-  const range = block
-    ? { start: doc.getLineStart(block.startLine), end: doc.getLineEnd(block.endLine) }
-    : null;
   const start = doc.getLineStart(line);
   const tokens = model.lineTokensRelative(line);
-  const reveal = lineReveal(tokens, start, doc.getLineEnd(line), sel, range, shownPicture);
+  const reveal = lineReveal(tokens, start, doc.getLineEnd(line), sel, shownPicture);
   return renderLine(doc.getLineText(line), tokens, reveal, mode, block?.kind ?? null);
 }
 
@@ -57,12 +54,13 @@ const elsewhere = caretAt(10_000);
 const far = (md: string): Selection => caretAt(md.length);
 
 describe('concealment (PRD §10.2)', () => {
-  it('hides inline markers until the caret touches the node', () => {
+  it('hides inline markers wherever the caret is, and shows them in Formatted', () => {
     const md = 'a **bold** b\nnext';
     expect(visible(md, far(md))).toBe('a bold b');
-    expect(visible(md, caretAt(6))).toBe('a **bold** b'); // inside
-    expect(visible(md, caretAt(10))).toBe('a **bold** b'); // just after: touching reveals
-    expect(visible(md, caretAt(0))).toBe('a bold b'); // on the line, but not at the node
+    expect(visible(md, caretAt(6))).toBe('a bold b'); // inside
+    expect(visible(md, caretAt(10))).toBe('a bold b'); // just after
+    expect(visible(md, { anchor: 0, caret: 12 })).toBe('a bold b'); // selected
+    expect(visible(md, caretAt(6), 0, 'source')).toBe('a **bold** b');
   });
 
   it('keeps a picture drawn wherever the caret is, and shows its link text only for View Link Text', () => {
@@ -75,22 +73,17 @@ describe('concealment (PRD §10.2)', () => {
     expect(visible(md, caretAt(17), 0, 'live', 2)).toBe('a <image> b'); // the caret left it
   });
 
-  it('reveals only the node the caret is in', () => {
-    const md = '*a* and *b*';
-    expect(visible(md, caretAt(1))).toBe('*a* and b');
-  });
-
-  it('hides a heading marker unless the caret is on the line', () => {
+  it('hides a heading marker, even with the caret on the line', () => {
     const md = '## Title\n\nbody';
     expect(visible(md, far(md))).toBe('Title');
-    expect(visible(md, caretAt(5))).toBe('## Title');
+    expect(visible(md, caretAt(5))).toBe('Title');
     expect(render(md, far(md)).headingLevel).toBe(2);
   });
 
-  it('draws a heading inside a quote as a heading, hiding both markers off the line', () => {
+  it('draws a heading inside a quote as a heading, hiding both markers', () => {
     const md = '> ## Note ##\n\nbody';
     expect(visible(md, far(md))).toBe('Note');
-    expect(visible(md, caretAt(4))).toBe('> ## Note ##');
+    expect(visible(md, caretAt(6))).toBe('Note');
     const r = render(md, far(md));
     expect(r.headingLevel).toBe(2);
     expect(r.className).toContain('pn-h2');
@@ -102,35 +95,15 @@ describe('concealment (PRD §10.2)', () => {
     expect(visible('- item\nx', elsewhere)).toBe('<bullet>item');
     expect(visible('1. one\nx', elsewhere)).toBe('<number>one');
     expect(visible('- [x] done\nx', elsewhere)).toBe('<checkbox>done');
-    expect(visible('- [ ] todo', caretAt(3))).toBe('- [ ] todo');
+    expect(visible('- [ ] todo', caretAt(3))).toBe('<checkbox>todo');
   });
 
-  it("keeps a task's checkbox while the caret edits its text, and shows the marker when it touches it", () => {
-    const md = '- [ ] todo';
-    expect(visible(md, caretAt(7))).toBe('<checkbox>todo'); // in the text
-    expect(visible(md, caretAt(6))).toBe('<checkbox>todo'); // at the start of the text
-    expect(visible(md, caretAt(5))).toBe('- [ ] todo'); // right after `]`
-    expect(visible(md, caretAt(0))).toBe('- [ ] todo'); // before the bullet
-    expect(visible('  - [ ] sub', caretAt(9))).toBe('<indent><checkbox>sub');
-  });
-
-  it("keeps a task's checkbox when a selection runs across or up to its marker", () => {
-    const md = 'a\n- [ ] todo\nb';
-    const sel = (anchor: number, caret: number): Selection => ({ anchor, caret });
-    expect(visible(md, sel(0, 2), 1)).toBe('<checkbox>todo'); // dragged to the left of the checkbox
-    expect(visible(md, sel(0, 13), 1)).toBe('<checkbox>todo'); // across the whole item
-    expect(visible(md, sel(13, 2), 1)).toBe('<checkbox>todo'); // back up to the line start
-    expect(visible(md, sel(4, 9), 1)).toBe('- [ ] todo'); // from inside the marker
-  });
-
-  it("keeps a list item's bullet or number while the caret edits its text", () => {
-    expect(visible('- plain', caretAt(4))).toBe('<bullet>plain');
-    expect(visible('- plain', caretAt(2))).toBe('<bullet>plain'); // at the start of the text
-    expect(visible('- plain', caretAt(1))).toBe('- plain'); // right after the bullet
-    expect(visible('10. ten', caretAt(6))).toBe('<number>ten');
-    expect(visible('10. ten', caretAt(3))).toBe('10. ten');
-    expect(visible('  - sub', caretAt(0))).toBe('  - sub'); // the line start of a nested item
-    expect(visible('# Head', caretAt(4))).toBe('# Head'); // other prefixes show on the whole line
+  it("keeps a list item's bullet, number or checkbox wherever the caret or selection is", () => {
+    for (const at of [0, 2, 5, 6, 7]) expect(visible('- [ ] todo', caretAt(at))).toBe('<checkbox>todo');
+    expect(visible('a\n- [ ] todo\nb', { anchor: 4, caret: 9 }, 1)).toBe('<checkbox>todo');
+    expect(visible('- plain', caretAt(1))).toBe('<bullet>plain');
+    expect(visible('10. ten', caretAt(3))).toBe('<number>ten');
+    expect(visible('  - sub', caretAt(0))).toBe('<indent><bullet>sub');
   });
 
   it('carries the task state on the checkbox and the line', () => {
@@ -154,12 +127,26 @@ describe('concealment (PRD §10.2)', () => {
     expect(indent('- a\n    \t- b\nx')).toMatchObject({ kind: 'indent', columns: 8 });
   });
 
-  it('collapses fences until the selection enters the block', () => {
+  it('hides fences while the caret edits the code, and shows one only with the caret on it', () => {
     const md = 'x\n```js\ncode\n```\nafter';
     expect(render(md, caretAt(0), 1).collapsed).toBe(true);
     expect(render(md, caretAt(0), 2).className).toContain('pn-codeblock');
-    expect(render(md, caretAt(9), 1).collapsed).toBe(false); // caret on the code line reveals the fences
-    expect(render(md, caretAt(9), 3).collapsed).toBe(false);
+    expect(render(md, caretAt(9), 1).collapsed).toBe(true); // caret on the code line
+    expect(render(md, caretAt(9), 3).collapsed).toBe(true);
+    expect(render(md, caretAt(4), 1).collapsed).toBe(false); // caret on the fence
+    expect(render(md, caretAt(0), 1, 'source').collapsed).toBe(false);
+  });
+
+  it('draws a table row as cells with its pipes hidden, and hides the delimiter row', () => {
+    const md = '| a | b |\n| - | - |\n| 1 | 2 |\n\nx';
+    const row = render(md, caretAt(2), 0);
+    expect(row.className).toContain('pn-tablecells');
+    expect(row.segments.filter((s) => s.concealed).map((s) => s.from)).toEqual([0, 4, 8]);
+    expect(render(md, caretAt(2), 1).collapsed).toBe(true);
+    expect(render(md, caretAt(12), 1).collapsed).toBe(false); // the caret on it
+    const source = render(md, caretAt(2), 0, 'source');
+    expect(source.className).not.toContain('pn-tablecells');
+    expect(source.segments.some((s) => s.concealed)).toBe(false);
   });
 
   it('hides a setext underline off the line', () => {
@@ -174,7 +161,8 @@ describe('concealment (PRD §10.2)', () => {
     const r = render(md, far(md));
     expect(visible(md, far(md))).toBe('home end');
     expect(r.segments.find((s) => !s.concealed && s.href)?.href).toBe('https://x.com');
-    expect(visible(md, caretAt(2))).toBe(md);
+    expect(visible(md, caretAt(2))).toBe('home end');
+    expect(visible(md, caretAt(2), 0, 'source')).toBe(md);
   });
 
   it('draws an image in place of its source', () => {
@@ -269,7 +257,7 @@ describe('nested numbered lists (PRD §10.2)', () => {
     const deco = (line: number, depth: number) => {
       const start = doc.getLineStart(line);
       const tokens = model.lineTokensRelative(line);
-      const reveal = lineReveal(tokens, start, doc.getLineEnd(line), elsewhere, null, null);
+      const reveal = lineReveal(tokens, start, doc.getLineEnd(line), elsewhere, null);
       const r = renderLine(doc.getLineText(line), tokens, reveal, 'live', null, depth);
       return r.segments.find((s) => s.deco?.kind === 'number')?.deco?.text;
     };
@@ -282,7 +270,7 @@ describe('nested numbered lists (PRD §10.2)', () => {
     const doc = TextDocument.fromString('- a');
     const model = MarkdownModel.build(doc);
     const tokens = model.lineTokensRelative(0);
-    const reveal = lineReveal(tokens, 0, doc.getLineEnd(0), elsewhere, null, null);
+    const reveal = lineReveal(tokens, 0, doc.getLineEnd(0), elsewhere, null);
     const glyph = (depth: number) =>
       renderLine('- a', tokens, reveal, 'live', null, depth).segments.find((s) => s.deco?.kind === 'bullet')
         ?.deco?.text;
@@ -312,8 +300,8 @@ describe('nested numbered lists (PRD §10.2)', () => {
     ]);
   });
 
-  /** Each line's depth, as the editor walks the note: a table drawn whole is skipped. */
-  const depths = (lines: string[], skipTables = false) => {
+  /** Each line's depth, as the editor walks the note. */
+  const depths = (lines: string[]) => {
     const doc = TextDocument.fromString(lines.join('\n'));
     const model = MarkdownModel.build(doc);
     const blocks = blocksOf(model);
@@ -321,11 +309,6 @@ describe('nested numbered lists (PRD §10.2)', () => {
     const out: number[] = [];
     for (let i = 0; i < doc.lineCount; i++) {
       const block = blockAtLine(blocks, i);
-      if (skipTables && block?.kind === 'table') {
-        t.skipBlock();
-        out.push(-1);
-        continue;
-      }
       out.push(t.next(doc.getLineText(i), model.lineTokensRelative(i), block?.kind ?? null));
     }
     return out;
@@ -336,9 +319,9 @@ describe('nested numbered lists (PRD §10.2)', () => {
     expect(depths(lines)).toEqual([0, 1, 2, 0, 1, 0, 0, 0]);
   });
 
-  it('counts no line inside a block as an item, and ends lists at a block drawn whole', () => {
+  it('counts no line inside a block as an item, and ends lists at a table', () => {
     expect(depths(['- a', '  - b', '```', '- x', '```', '  - c'])).toEqual([0, 1, 0, 0, 0, 0]);
-    expect(depths(['- a', '| h |', '| - |', '  - b'], true)).toEqual([0, -1, -1, 0]);
+    expect(depths(['- a', '| h |', '| - |', '  - b'])).toEqual([0, 0, 0, 0]);
   });
 
   it('measures depth in columns, so a tab and four spaces nest alike', () => {
@@ -352,20 +335,25 @@ describe('shared reveals', () => {
     const doc = TextDocument.fromString(md);
     const model = MarkdownModel.build(doc);
     const tokens = model.lineTokensRelative(0);
-    return sels.map((sel) => lineReveal(tokens, 0, doc.getLineEnd(0), sel, null, null));
+    return sels.map((sel) => lineReveal(tokens, 0, doc.getLineEnd(0), sel, null));
   };
 
-  it('gives an active line with nothing inline to reveal a shared object', () => {
-    const [a, b] = reveals('plain text', [caretAt(2), { anchor: 0, caret: 10 }]);
+  it('gives every active line one shared reveal, whatever the caret touches', () => {
+    const [a, b, c] = reveals('a *b* c', [caretAt(2), { anchor: 0, caret: 7 }, caretAt(3)]);
     expect(a).toBe(b);
+    expect(a).toBe(c);
   });
 
-  it('keeps the previous reveal while the selection reveals the same markers', () => {
-    const [a, b, c] = reveals('a *b* c', [{ anchor: 0, caret: 7 }, { anchor: 0, caret: 6 }, caretAt(0)]);
+  it('keeps the previous reveal while it reveals the same', () => {
+    const md = 'a ![x](p.png) b';
+    const doc = TextDocument.fromString(md);
+    const tokens = MarkdownModel.build(doc).lineTokensRelative(0);
+    const at = (caret: number) => lineReveal(tokens, 0, md.length, caretAt(caret), 2);
+    const [a, b, c] = [at(4), at(5), at(15)];
     expect(a).not.toBe(b);
-    expect(keepReveal(a, b!)).toBe(a);
-    expect(keepReveal(a, c!)).toBe(c);
-    expect(keepReveal(undefined, c!)).toBe(c);
+    expect(keepReveal(a, b)).toBe(a);
+    expect(keepReveal(a, c)).toBe(c);
+    expect(keepReveal(undefined, c)).toBe(c);
   });
 });
 

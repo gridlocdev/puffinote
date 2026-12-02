@@ -13,6 +13,7 @@
 
 ### Improvements
 
+- **Rich view is full rich text.** The Markdown markers, `#`, bullets, link addresses, table pipes and code fences no longer show when the caret reaches them; Formatted view still shows them all. Tables are a grid of cells edited in place, clicking or tapping a link offers Open Link, Edit Link… and Remove Link, and Insert Link asks for the text and address. Backspace and Delete act on the text you see.
 - Copying text with pictures puts the pictures on the clipboard as pictures too, so apps that don't take formatted text still get them along with the text.
 - Swipe two fingers left on a trackpad to hide the sidebar, and right to bring it back.
 - On an iPad, Aa, Checklist, Table, Picture and ✓ sit in iOS's own bar over the keys, so a split keyboard no longer covers them: they show above each half.

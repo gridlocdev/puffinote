@@ -72,13 +72,13 @@ The words Puffinote's code, docs and interface use for its own ideas. Use these 
 
 **View**: How the editor draws a note: Rich view, Formatted view or Raw text, switched from the status bar (on a phone, from Note Actions). _Avoid_: mode, preview
 
-**Rich view**: The default view: formatting shows and the Markdown markers stay hidden until the caret reaches them. `live` in code. _Avoid_: live preview, WYSIWYG
+**Rich view**: The default view: full rich text, where formatting shows and the Markdown markers never do. `live` in code. _Avoid_: live preview, WYSIWYG
 
 **Formatted view**: The same formatting with every marker shown. `source` in code. _Avoid_: source view, markdown view
 
 **Raw text**: The literal source in one monospace style. `raw` in code. _Avoid_: plain text, source
 
-**Reveal**: Showing a construct's hidden Markdown markers in Rich view because the caret or selection touches it. _Avoid_: expand, unconceal
+**Reveal**: Showing Markdown that Rich view hides: a code fence line while the caret is on it, or a picture's `![](…)` after View Link Text. _Avoid_: expand, unconceal
 
 **Task**: A list item with a checkbox. It has three states: Not started (`[ ]`), In progress (`[/]`) and Done (`[x]`). _Avoid_: todo, checklist item
 

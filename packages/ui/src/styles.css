@@ -262,7 +262,7 @@
   width: calc(13px * var(--pn-z));
   height: calc(13px * var(--pn-z));
 }
-.pn-tablerow {
+.pn-tablerow:not(.pn-tablecells) {
   font-family: var(--pn-mono);
   font-size: calc(14px * var(--pn-z));
 }
@@ -467,23 +467,28 @@
   cursor: default;
 }
 
-/* ----- Block widgets ----- */
-
-.pn-widget {
-  white-space: normal;
-  cursor: text;
+/* A table row in Rich view: its cells in a grid, pipes hidden; the row above the hidden delimiter is the header. */
+.pn-tablecells {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  max-width: 100%;
 }
-.pn-widget table {
-  border-collapse: collapse;
-  margin: calc(4px * var(--pn-z)) 0;
-}
-.pn-widget th,
-.pn-widget td {
+.pn-cell {
   border: 1px solid var(--pn-rule);
   padding: calc(4px * var(--pn-z)) calc(10px * var(--pn-z));
-  text-align: left;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
-.pn-widget th {
+/* Neighbouring cells and rows share one border. */
+.pn-cell + .pn-cell {
+  border-left: none;
+}
+.pn-tablecells + .pn-tablecells .pn-cell,
+.pn-tabledelim + .pn-tablecells .pn-cell {
+  border-top: none;
+}
+.pn-tablecells:has(+ .pn-tabledelim) .pn-cell {
   background: var(--pn-code-bg);
   font-weight: 600;
 }

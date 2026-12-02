@@ -124,12 +124,15 @@ export function renderLine(
   if (task) classes.push(`pn-task-${task}`);
 
   let collapsed = false;
+  // A line that is nothing but Markdown (a fence, a table's delimiter row, a setext underline) is hidden in Rich
+  // view, and shows only while the caret is on it.
+  const hidden = live && !reveal.blockRevealed && !reveal.lineActive;
   if (first?.type === 'codeFence') {
     classes.push('pn-fence');
-    collapsed = live && !reveal.blockRevealed;
+    collapsed = hidden;
   } else if (first?.type === 'frontMatterFence') {
     classes.push('pn-fence', 'pn-fm-fence');
-    collapsed = live && !reveal.blockRevealed;
+    collapsed = hidden;
   } else if (first?.type === 'codeText' || (block === 'fencedCode' && tokens.length === 0)) {
     classes.push('pn-codeblock');
   } else if (first?.type === 'frontMatterText' || (block === 'frontMatter' && tokens.length === 0)) {
@@ -139,8 +142,13 @@ export function renderLine(
   } else if (first?.type === 'setextUnderline') {
     classes.push('pn-setext');
     collapsed = live && !reveal.lineActive;
+  } else if (first?.type === 'tableDelimiter') {
+    classes.push('pn-tablerow', 'pn-tabledelim');
+    collapsed = hidden;
   } else if (block === 'table') {
+    // In Rich view the row is a grid of cells with its pipes hidden (PRD §10.2).
     classes.push('pn-tablerow');
+    if (live) classes.push('pn-tablecells');
   }
 
   // Nodes drawn as an image: all their tokens hide behind one picture until revealed.
@@ -156,8 +164,10 @@ export function renderLine(
     }
     if (t.role !== 'marker') return false;
     if (linePrefixTypes.has(t.type)) return !reveal.prefixActive;
-    if (t.type === 'codeFence' || t.type === 'frontMatterFence') return !reveal.blockRevealed;
-    return false;
+    if (t.type === 'codeFence' || t.type === 'frontMatterFence' || t.type === 'tableDelimiter')
+      return !reveal.blockRevealed && !reveal.lineActive;
+    // A table's pipes: the cells they divide are drawn as a grid instead.
+    return block === 'table' && t.type === 'marker';
   };
 
   const segments: Segment[] = [];
@@ -440,11 +450,6 @@ export class ListDepthTracker {
     this.open.push(column);
     return depth;
   }
-
-  /** A block was drawn whole in place of its lines (a table): it ends every open list. */
-  skipBlock(): void {
-    this.open.length = 0;
-  }
 }
 
 interface LinkSpan {
@@ -507,6 +512,26 @@ export function snapOutOfConcealed(segments: readonly Segment[], col: number, di
     if (s.concealed && col > s.from && col < s.to) return dir > 0 ? s.to : s.from;
   }
   return col;
+}
+
+/**
+ * Where text typed at `col` goes in Rich view: from in front of a line's hidden prefix (a heading's `#`, a
+ * quote's `>`, a list marker, a table's first pipe) to just after it, so typing never breaks the line's
+ * Markdown (PRD §10.2). Other columns stay.
+ */
+export function typingColumn(text: string, segments: readonly Segment[], col: number): number {
+  const prefix = (s: Segment) =>
+    s.concealed &&
+    (!!s.deco ||
+      s.className.includes('pn-mk-headingMarker') ||
+      s.className.includes('pn-mk-blockquoteMarker') ||
+      s.className.includes('pn-mk-listMarker') ||
+      s.className.includes('pn-mk-taskMarker') ||
+      (s.to === s.from + 1 && text[s.from] === '|'));
+  let end = 0;
+  for (let s = segments.find((x) => x.from === end); s && prefix(s); s = segments.find((x) => x.from === end))
+    end = s.to;
+  return col < end ? end : col;
 }
 
 const taskStateWords: Readonly<Record<TaskState, string>> = {

@@ -7,7 +7,7 @@ import { isComposingKey } from '../commands/shortcut.ts';
 import { allFiles } from '../notebook/tree.ts';
 import type { PrefsStorage } from '../notebook/settings.ts';
 import { ContextMenu } from './ContextMenu.tsx';
-import { ConfirmDialog, PromptDialog } from './Dialog.tsx';
+import { ConfirmDialog, LinkDialog, PromptDialog } from './Dialog.tsx';
 import { draggingFiles } from './importPicker.ts';
 import { LibraryLayout } from './LibraryLayout.tsx';
 import { PhoneLayout } from './PhoneLayout.tsx';
@@ -231,6 +231,8 @@ function Overlays({ model, prefs }: { readonly model: ShellModel; readonly prefs
       return <PromptDialog {...o.options} onDone={o.done} />;
     case 'confirm':
       return <ConfirmDialog {...o.options} onDone={o.done} />;
+    case 'link':
+      return <LinkDialog current={o.current} onDone={o.done} />;
     case 'menu':
       return <ContextMenu x={o.x} y={o.y} title={o.title} items={o.items} onClose={close} />;
   }

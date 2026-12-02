@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { isComposingKey, matches, parseShortcut } from '../commands/shortcut.ts';
+import type { LinkFields } from '../editor/links.ts';
 
 /** ⌘↵ (Ctrl+Enter off macOS) presses a dialog's default button from any control in it (PRD §13). */
 export const SUBMIT_SHORTCUT = parseShortcut('Mod+Enter');
@@ -185,6 +186,63 @@ export function PromptDialog(props: PromptOptions & { readonly onDone: (value: s
         </span>
       </label>
       {problem && <p class="pn-field-error">{problem}</p>}
+    </Dialog>
+  );
+}
+
+/**
+ * A link's text and address (Insert Link and Edit Link… in Rich view, PRD §10.3). The address field takes the
+ * keyboard; OK writes the link, and an empty address leaves the text without one.
+ */
+export function LinkDialog(props: {
+  readonly current: LinkFields;
+  readonly onDone: (value: LinkFields | null) => void;
+}) {
+  const [text, setText] = useState(props.current.text);
+  const [url, setUrl] = useState(props.current.url);
+  const ok = text.trim() !== '' || url.trim() !== '';
+  const done = () => ok && props.onDone({ text, url });
+  return (
+    <Dialog
+      title={props.current.url ? 'Edit Link' : 'Insert Link'}
+      onClose={() => props.onDone(null)}
+      onSubmit={done}
+      actions={
+        <>
+          <button type="button" onClick={() => props.onDone(null)}>
+            Cancel
+          </button>
+          <button type="submit" class="pn-primary" disabled={!ok}>
+            OK
+          </button>
+        </>
+      }
+    >
+      <label class="pn-field">
+        <span>Text</span>
+        <input
+          value={text}
+          autocomplete="off"
+          enterkeyhint="next"
+          data-autofocus={props.current.text === '' ? '' : undefined}
+          onInput={(e) => setText((e.target as HTMLInputElement).value)}
+        />
+      </label>
+      <label class="pn-field">
+        <span>Address</span>
+        <input
+          value={url}
+          type="url"
+          inputMode="url"
+          spellcheck={false}
+          autocapitalize="off"
+          autocomplete="off"
+          enterkeyhint="done"
+          placeholder="https://"
+          data-autofocus={props.current.text === '' ? undefined : ''}
+          onInput={(e) => setUrl((e.target as HTMLInputElement).value)}
+        />
+      </label>
     </Dialog>
   );
 }

@@ -1,5 +1,5 @@
 import { embedTarget, embedWidth, type Token } from '@puffinote/markdown';
-import { isCollapsed, selectionIntersects, type Selection, type TextDocument } from '@puffinote/text';
+import { selectionIntersects, type Selection, type TextDocument } from '@puffinote/text';
 import { isImagePath, isVideoPath } from '../platform/paths.ts';
 
 /**
@@ -14,15 +14,11 @@ export type ViewMode = 'live' | 'source' | 'raw';
 export interface LineReveal {
   /** The caret or selection touches this line. */
   readonly lineActive: boolean;
-  /**
-   * The line-prefix markers show. On most lines that is `lineActive`; on a list or task line, only when the
-   * selection touches the marker's own characters (`-`, `1.`, `- [ ]`), so editing the item's text keeps the
-   * bullet, number or checkbox, and the text doesn't move.
-   */
+  /** The line-prefix markers (`#`, `>`, a bullet, a checkbox) show as written. Never in Rich view. */
   readonly prefixActive: boolean;
-  /** Inline nodes the selection touches: their markers show. */
+  /** Inline nodes whose Markdown shows: only a picture under View Link Text. */
   readonly nodes: ReadonlySet<number>;
-  /** The selection touches the block this line belongs to: the block shows its raw source. */
+  /** The block this line belongs to shows its raw source. Never in Rich view. */
   readonly blockRevealed: boolean;
 }
 
@@ -30,56 +26,40 @@ const none: ReadonlySet<number> = new Set();
 
 /**
  * The reveal state of a line spanning `[lineStart, lineEnd]`, from its line-relative tokens
- * (`MarkdownModel.lineTokensRelative`). Touching counts, so a caret just after `**b**`
- * reveals its markers, and a caret at the end of a line keeps that line's prefix visible. A picture is the
- * exception: it stays drawn wherever the selection is, and shows its link text only when it is the picture
- * at `shownPicture` (View Link Text, PRD §10.6) and the selection still touches it.
+ * (`MarkdownModel.lineTokensRelative`). Rich view is full rich text (PRD §10.2): the caret never reveals a
+ * marker, a heading's `#`, a link's address or a table's pipes. The one thing that shows its Markdown is the
+ * picture at `shownPicture` (View Link Text, PRD §10.6), while the selection still touches it.
  */
 export function lineReveal(
   tokens: readonly Token[],
   lineStart: number,
   lineEnd: number,
   selection: Selection,
-  blockRange: { start: number; end: number } | null,
   shownPicture: number | null = null,
 ): LineReveal {
   const lineActive = selectionIntersects(selection, lineStart, lineEnd - lineStart);
-  const blockRevealed =
-    blockRange !== null &&
-    selectionIntersects(selection, blockRange.start, blockRange.end - blockRange.start);
-  // Shared objects for lines the caret isn't on, so a memoized line sees an unchanged prop.
-  if (!lineActive) return blockRevealed ? blockOnlyReveal : concealedReveal;
-  const prefixActive = listPrefixTouched(tokens, lineStart, selection) ?? true;
-
-  // Each inline node's extent is the union of its tokens.
-  const extents = new Map<number, { start: number; end: number }>();
+  // Shared objects, so a memoized line sees an unchanged prop.
+  if (!lineActive) return concealedReveal;
+  if (shownPicture === null || shownPicture < lineStart || shownPicture > lineEnd) return activeReveal;
   for (const t of tokens) {
-    if (t.node === 0) continue;
-    const e = extents.get(t.node);
-    if (e) {
-      e.start = Math.min(e.start, lineStart + t.start);
-      e.end = Math.max(e.end, lineStart + t.start + t.length);
-    } else {
-      extents.set(t.node, { start: lineStart + t.start, end: lineStart + t.start + t.length });
+    if (!isPictureToken(t)) continue;
+    let start = Infinity;
+    let end = -Infinity;
+    for (const u of tokens) {
+      if (u.node !== t.node) continue;
+      start = Math.min(start, lineStart + u.start);
+      end = Math.max(end, lineStart + u.start + u.length);
     }
+    if (shownPicture < start || shownPicture >= end) continue;
+    if (!selectionIntersects(selection, start, end - start)) continue;
+    return { lineActive, prefixActive: false, nodes: new Set([t.node]), blockRevealed: false };
   }
-  const pictures = new Set<number>();
-  for (const t of tokens) if (isPictureToken(t)) pictures.add(t.node);
-  const nodes = new Set<number>();
-  for (const [node, e] of extents) {
-    if (!selectionIntersects(selection, e.start, e.end - e.start)) continue;
-    if (pictures.has(node) && (shownPicture === null || shownPicture < e.start || shownPicture >= e.end))
-      continue;
-    nodes.add(node);
-  }
-  if (nodes.size === 0) return activeReveals[(prefixActive ? 1 : 0) + (blockRevealed ? 2 : 0)]!;
-  return { lineActive, prefixActive, nodes, blockRevealed };
+  return activeReveal;
 }
 
 /**
  * `prev` when it reveals the same as `next`, else `next`. The surface keeps each line's last reveal through
- * this, so a selection that moves without changing what a line shows (extending a select-all) leaves the
- * memoized line alone.
+ * this, so a selection that moves without changing what a line shows leaves the memoized line alone.
  */
 export function keepReveal(prev: LineReveal | undefined, next: LineReveal): LineReveal {
   if (!prev || prev === next) return next;
@@ -95,27 +75,14 @@ export function keepReveal(prev: LineReveal | undefined, next: LineReveal): Line
   return prev;
 }
 
-/**
- * On a list or task line, whether the selection touches the marker's own characters: from the line start
- * through the bullet or number, or through `]` on a task (not the space after it). A range selection only
- * counts when one of its ends is inside the marker, so dragging across the item, or to the left of its
- * checkbox, keeps the checkbox drawn. `null` on a line that isn't a list item.
- */
-function listPrefixTouched(
-  tokens: readonly Token[],
-  lineStart: number,
-  selection: Selection,
-): boolean | null {
-  const task = tokens.find((t) => t.type === 'taskMarker');
-  const list = tokens.find((t) => t.type === 'listMarker');
-  if (!task && !list) return null;
-  // The tokens run on through the space after the marker; a caret there, before the item's text, doesn't count.
-  const end =
-    lineStart + (task ? task.start + Math.min(3, task.length) : list!.start + Math.max(1, list!.length - 1));
-  if (isCollapsed(selection)) return selectionIntersects(selection, lineStart, end - lineStart);
-  const inside = (o: number) => o > lineStart && o <= end;
-  return inside(selection.anchor) || inside(selection.caret);
-}
+/** A line nothing reveals (the caret is elsewhere). */
+export const concealedReveal: LineReveal = {
+  lineActive: false,
+  prefixActive: false,
+  nodes: none,
+  blockRevealed: false,
+};
+const activeReveal: LineReveal = { lineActive: true, prefixActive: false, nodes: none, blockRevealed: false };
 
 /** A picture drawn in the note: its Markdown's range in the document, and its link as written. */
 export interface PictureAt {
@@ -197,27 +164,3 @@ function nodeExtent(tokens: readonly Token[], node: number): { start: number; en
 function inNode(tokens: readonly Token[], node: number, offset: number): boolean {
   return tokens.some((t) => t.node === node && offset >= t.start && offset < t.start + t.length);
 }
-
-/** A line nothing reveals (the caret is elsewhere). */
-export const concealedReveal: LineReveal = {
-  lineActive: false,
-  prefixActive: false,
-  nodes: none,
-  blockRevealed: false,
-};
-
-/** The reveals of an active line with no inline markers to show, by `prefixActive + 2 * blockRevealed`. */
-const activeReveals: readonly LineReveal[] = [false, true, false, true].map((prefixActive, i) => ({
-  lineActive: true,
-  prefixActive,
-  nodes: none,
-  blockRevealed: i >= 2,
-}));
-
-/** A line inside a revealed block that the caret isn't on. */
-export const blockOnlyReveal: LineReveal = {
-  lineActive: false,
-  prefixActive: false,
-  nodes: none,
-  blockRevealed: true,
-};

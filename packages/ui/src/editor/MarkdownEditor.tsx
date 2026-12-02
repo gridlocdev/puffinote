@@ -1,6 +1,6 @@
 import { type Cancel, nextFrame } from '../schedule.ts';
-import { blockAtLine, toggledTaskState, parseLinePrefix, type Token } from '@puffinote/markdown';
-import { isCollapsed, selectionEnd, selectionStart } from '@puffinote/text';
+import { blockAtLine, toggledTaskState, parseLinePrefix } from '@puffinote/markdown';
+import { isCollapsed, selectionEnd, selectionStart, type UndoRun } from '@puffinote/text';
 import { KEYBOARD_TRACKPAD_EVENT, type KeyboardTrackpadDetail, clampToBox } from './keyboardTrackpad.ts';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import type { JSX } from 'preact';
@@ -25,10 +25,19 @@ import {
   selectedPictureRects,
   textRanges,
 } from './geometry.ts';
-import { lineAnnouncement, renderLine, snapOutOfConcealed } from './lineRender.ts';
+import { lineAnnouncement, renderLine, snapOutOfConcealed, typingColumn } from './lineRender.ts';
 import { buildRows, codeToCopy } from './rows.ts';
+import { richDelete } from './richDelete.ts';
+import {
+  askAndWriteLink,
+  linkCovering,
+  linkMarkdown,
+  replaceLink,
+  type AskLink,
+  type LinkAt,
+} from './links.ts';
 import { settleMs, useSettled } from './settled.ts';
-import { BlockWidget, LineView } from './LineView.tsx';
+import { LineView } from './LineView.tsx';
 import {
   graphemeColumn,
   caretMotion,
@@ -76,6 +85,16 @@ export interface MarkdownEditorProps {
   readonly sortTasks?: boolean;
   /** A right-click (or Control-click on macOS): show the editing menu at that point, or a picture's menu. */
   readonly onContextMenu?: (at: EditorMenuPoint) => void;
+  /**
+   * Ask for a link's text and address (Insert Link and Edit Link… in Rich view, PRD §10.3). Resolves null on
+   * Cancel. Without it, Insert Link writes `[]()` and links have no tap menu.
+   */
+  readonly onAskLink?: AskLink;
+  /** A tap on a link in Rich view: show `items` (Open Link, Edit Link…, Remove Link) at that point. */
+  readonly onLinkMenu?: (
+    at: { readonly x: number; readonly y: number },
+    items: readonly LinkMenuItem[],
+  ) => void;
   /** A click on a drawn picture: show it in the picture preview (PRD §10.6). */
   readonly onOpenPicture?: (picture: PictureAt) => void;
   /**
@@ -93,6 +112,12 @@ export interface MarkdownEditorProps {
   readonly onError: (e: unknown) => void;
   /** Find in Note's matches to mark, and which one is current (PRD §10.7). */
   readonly findMatches?: { readonly matches: readonly TextRange[]; readonly current: number };
+}
+
+/** One choice in a link's tap menu. */
+export interface LinkMenuItem {
+  readonly label: string;
+  readonly run: () => void;
 }
 
 /** Where the editor was right-clicked, and the picture under the pointer, if any. */
@@ -179,6 +204,8 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const verticalRef = useRef<(dir: 1 | -1, extend: boolean) => void>(() => {});
   const stateRef = useRef(state);
   stateRef.current = state;
+  const askLinkRef = useRef<AskLink | undefined>(undefined);
+  askLinkRef.current = props.onAskLink;
   const sortTasksRef = useRef(false);
   sortTasksRef.current = props.sortTasks ?? false;
   const catalog = useMemo(
@@ -188,6 +215,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
           state: () => stateRef.current,
           focus: () => inputRef.current?.focus(),
           sortTasks: () => sortTasksRef.current,
+          askLink: () => askLinkRef.current,
         }),
       ),
     [],
@@ -216,21 +244,17 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const prevReveals = revealCache.current;
   const reveals = new Map<number, LineReveal>();
   const rows: JSX.Element[] = [];
-  /** The line each row draws (a widget row draws its block's first line). */
+  /** The line each row draws. */
   const rowLines: number[] = [];
   const lineTokens = (i: number) => model.lineTokensRelative(i);
-  for (const row of buildRows(doc, blocks, mode, sel, (i) => lineTextOf(cache, i), lineTokens)) {
+  for (const row of buildRows(doc, blocks, (i) => lineTextOf(cache, i), lineTokens)) {
     const i = row.line;
     rowLines.push(i);
-    if (row.kind === 'widget') {
-      rows.push(<BlockWidget key={`w${state.lineKey(i)}`} line={i} source={row.source} />);
-      continue;
-    }
     const start = doc.getLineStart(i);
     const text = lineTextOf(cache, i);
     const tokens = lineTokens(i);
     const key = state.lineKey(i);
-    let reveal = lineReveal(tokens, start, start + text.length, sel, row.range, shownPicture);
+    let reveal = lineReveal(tokens, start, start + text.length, sel, shownPicture);
     if (reveal.lineActive) {
       reveal = keepReveal(prevReveals.get(key), reveal);
       reveals.set(key, reveal);
@@ -506,7 +530,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       const b = doc.getPosition(m.end);
       for (let line = a.line; line <= b.line; line++) {
         const el = lineEl(line);
-        if (!el || el.hasAttribute('data-widget')) continue;
+        if (!el) continue;
         const from = line === a.line ? a.column : 0;
         const to = line === b.line ? b.column : doc.getLineEnd(line) - doc.getLineStart(line);
         for (const r of textRanges(el, from, to)) (i === findMatches.current ? current : all).add(r);
@@ -572,7 +596,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   function caretBoxAt(offset: number) {
     const p = doc.getPosition(Math.min(offset, doc.length));
     const el = lineEl(p.line);
-    if (!el || el.hasAttribute('data-widget')) return null;
+    if (!el) return null;
     return caretBox(el, p.column);
   }
 
@@ -595,30 +619,63 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
 
   // ----- Selection helpers -----
 
-  /**
-   * The reveal that decides where a caret may land: inline markers as the selection reveals them now, and a
-   * task's prefix as the caret at `offset` would reveal it, so stepping left from a task's text into `]`
-   * shows the marker instead of jumping over it.
-   */
-  function snapReveal(tokens: readonly Token[], start: number, end: number, offset: number): LineReveal {
-    const now = lineReveal(tokens, start, end, sel, null, shownPicture);
-    const there = lineReveal(tokens, start, end, { anchor: offset, caret: offset }, null, shownPicture);
-    return now.prefixActive === there.prefixActive ? now : { ...now, prefixActive: there.prefixActive };
-  }
-
   /** Step `offset` out of a concealed marker on its line, toward `dir` (concealed runs are atomic). */
   function snap(offset: number, dir: 1 | -1): number {
-    const p = doc.getPosition(offset);
-    const start = doc.getLineStart(p.line);
-    const tokens = model.lineTokensRelative(p.line);
-    const r = renderLine(
-      doc.getLineText(p.line),
+    const live = state.document;
+    const p = live.getPosition(offset);
+    return live.getLineStart(p.line) + snapOutOfConcealed(drawnSegments(p.line), p.column, dir);
+  }
+
+  /**
+   * How `line` is drawn now: its runs, hidden or shown. It reads the editor's state, not this render's copy,
+   * since a key can arrive before the last one's render.
+   */
+  function drawnSegments(line: number) {
+    const live = state.document;
+    const start = live.getLineStart(line);
+    const tokens = state.model.lineTokensRelative(line);
+    return renderLine(
+      live.getLineText(line),
       tokens,
-      snapReveal(tokens, start, doc.getLineEnd(p.line), offset),
-      mode,
-      blockAtLine(blocks, p.line)?.kind ?? null,
-    );
-    return start + snapOutOfConcealed(r.segments, p.column, dir);
+      lineReveal(tokens, start, live.getLineEnd(line), state.selection.peek(), state.shownPicture.peek()),
+      state.mode.peek(),
+      blockAtLine(state.blocks, line)?.kind ?? null,
+    ).segments;
+  }
+
+  /**
+   * Backspace (`dir` -1) or Delete next to Markdown that Rich view hides (PRD §10.1): true when it was handled
+   * here, false to delete as usual from where the caret now is.
+   */
+  function deleteHidden(dir: 1 | -1, run: UndoRun | undefined): boolean {
+    const live = state.document;
+    const now = state.selection.peek();
+    if (state.mode.peek() !== 'live' || !isCollapsed(now)) return false;
+    const p = live.getPosition(now.caret);
+    const start = live.getLineStart(p.line);
+    const d = richDelete(live.getLineText(p.line), drawnSegments(p.line), p.column, dir);
+    switch (d.kind) {
+      case 'none':
+        return false;
+      case 'stop':
+        return true;
+      case 'remove':
+        state.apply(
+          {
+            start: start + d.from,
+            length: d.to - d.from,
+            text: '',
+            anchor: start + d.from,
+            caret: start + d.from,
+          },
+          undefined,
+          run,
+        );
+        return true;
+      case 'skip':
+        state.select(start + d.to);
+        return false;
+    }
   }
 
   function moveTo(offset: number, extend: boolean, keepGoal = false): void {
@@ -738,6 +795,16 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   function insertText(text: string): void {
     goalX.current = null;
     revealCaret.current = true;
+    const doc = state.document;
+    let sel = state.selection.peek();
+    if (state.mode.peek() === 'live' && isCollapsed(sel)) {
+      const p = doc.getPosition(sel.caret);
+      const col = typingColumn(doc.getLineText(p.line), drawnSegments(p.line), p.column);
+      if (col !== p.column) {
+        state.select(doc.getLineStart(p.line) + col);
+        sel = state.selection.peek();
+      }
+    }
     if ([...text].length === 1) {
       const edit =
         typeCharEdit(doc, sel, text) ??
@@ -800,6 +867,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
         break;
       case 'deleteBack':
         edited();
+        if (action.unit !== 'line' && deleteHidden(-1, run)) break;
         state.deleteBackward(
           action.unit,
           run,
@@ -808,6 +876,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
         break;
       case 'deleteForward':
         edited();
+        if (action.unit !== 'line' && deleteHidden(1, run)) break;
         state.deleteForward(action.unit, run);
         break;
       case 'cut':
@@ -863,7 +932,27 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     );
     if (!hit || hit.line !== p.line) return null;
     const start = doc.getLineStart(p.line);
-    return start + Math.min(hit.col, lineContentEnd(doc, p.line) - start);
+    const col = Math.min(hit.col, lineContentEnd(doc, p.line) - start);
+    return start + (dir > 0 ? pastClosingMarkers(p.line, col) : col);
+  }
+
+  /**
+   * Rich view draws a row's end before the hidden markers that close it (`**`, a link's `](url)`): the row's end
+   * is past them, so text typed there is plain (PRD §10.2). A table's pipe stays ahead, keeping the caret in
+   * its cell.
+   */
+  function pastClosingMarkers(line: number, col: number): number {
+    if (state.mode.peek() !== 'live') return col;
+    const text = doc.getLineText(line);
+    const segments = drawnSegments(line);
+    let at = col;
+    for (
+      let s = segments.find((x) => x.from === at);
+      s && s.concealed && !s.deco && !(s.to === s.from + 1 && text[s.from] === '|');
+      s = segments.find((x) => x.from === at)
+    )
+      at = s.to;
+    return at;
   }
 
   // ----- Text input, IME and clipboard -----
@@ -1064,6 +1153,30 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     return snap(start + graphemeColumn(lineTextOf(cache, hit.line), col, dir), dir);
   }
 
+  function openHref(url: string): void {
+    if (isOpenableLink(url)) (props.openLink ?? defaultOpen)(url);
+    else props.onFollowLink?.(url);
+  }
+
+  function linkMenu(link: LinkAt): LinkMenuItem[] {
+    const items: LinkMenuItem[] = [{ label: 'Open Link', run: () => openHref(link.url) }];
+    const ask = props.onAskLink;
+    const focus = () => inputRef.current?.focus({ preventScroll: true });
+    if (!link.wiki && ask)
+      items.push({
+        label: 'Edit Link…',
+        run: () => void askAndWriteLink(state, ask, link).then(focus, props.onError),
+      });
+    items.push({
+      label: 'Remove Link',
+      run: () => {
+        replaceLink(state, link, link.wiki ? link.text : linkMarkdown(link.text, ''));
+        focus();
+      },
+    });
+    return items;
+  }
+
   function onMouseDown(e: MouseEvent): void {
     afterEscape.current = false;
     if (e.button !== 0) return;
@@ -1098,10 +1211,18 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     }
     const link = target.closest<HTMLElement>('[data-href]');
     if (link && (isMac ? e.metaKey : e.ctrlKey)) {
-      const url = link.getAttribute('data-href') ?? '';
-      if (isOpenableLink(url)) (props.openLink ?? defaultOpen)(url);
-      else props.onFollowLink?.(url);
+      openHref(link.getAttribute('data-href') ?? '');
       return;
+    }
+    // Rich view hides a link's address: a click or tap on it offers to open or edit it (PRD §10.3).
+    if (link && mode === 'live' && props.onLinkMenu && !e.shiftKey && e.detail === 1) {
+      const offset = offsetAt(e.clientX, e.clientY);
+      const found = offset === null ? null : linkCovering(state, offset);
+      if (found) {
+        state.select(offset!);
+        props.onLinkMenu({ x: e.clientX, y: e.clientY }, linkMenu(found));
+        return;
+      }
     }
 
     const offset = offsetAt(e.clientX, e.clientY);
