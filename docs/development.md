@@ -136,9 +136,11 @@ You need a Mac with Xcode and an iOS simulator runtime (Xcode, Settings, Compone
 ```bash
 just build-ios    # build the web client and the bridge, then copy them into apps/ios/ios
 just open-ios     # the same, then open the Xcode project: pick a simulator or your iPhone and press Run
+just install-ios  # the same, then build and install on every iPhone and iPad paired with this Mac
 ```
 
 - To run it on your own iPhone, put your Apple team in `apps/ios/ios/signing.local.xcconfig` as `DEVELOPMENT_TEAM = <team ID>`. The file is gitignored; never put a team ID, signing identity or provisioning profile in the project itself (`apps/ios/test/project.test.ts` checks).
+- `just install-ios` finds your devices with `xcrun devicectl list devices`, so no device ID is written down. Over Wi-Fi it reaches a device that has been connected by cable once, is unlocked and is on the same network; one it can't reach is named at the end, and the others still get the app. Each device needs Developer Mode on (Settings, Privacy & Security).
 - On a Mac, `just check` ends by compiling the app's Swift with every warning an error (`just check-swift` runs that step alone). A warning fails the check with its file and line; building in Xcode, warnings stay warnings. Capacitor's own packages aren't held to it. Elsewhere the step says it needs Xcode and passes.
 - Check the phone layout first in a browser: `just drive --phone <steps>` runs the app on a 390 × 844 touch screen, `--ipad-mini` and `--ipad` on an iPad mini or iPad upright, `size:320x640` changes the size, and `hold:<text>` long-presses. `e2e/touch.spec.ts` holds the phone scenarios.
 - On the simulator, use a made-up notebook (a folder of fixture notes in the simulator's Files app), never your own notes.

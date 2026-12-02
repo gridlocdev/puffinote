@@ -165,6 +165,12 @@ build-ios: build-web
 open-ios: build-ios
     cd apps/ios && pnpm exec cap open ios
 
+# Build and install the iOS app on every iPhone and iPad paired with this Mac, over Wi-Fi or a cable.
+[group('build')]
+[macos]
+install-ios: build-ios
+    node apps/ios/scripts/install-devices.ts
+
 # Render the app icon (apps/desktop/assets/icon.svg) into apps/desktop/build. Needs Inkscape; commit the results.
 [group('build')]
 icons:
