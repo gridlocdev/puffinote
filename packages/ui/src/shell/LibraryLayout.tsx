@@ -90,6 +90,7 @@ export function LibraryNav({ model, nb }: { readonly model: ShellModel; readonly
           }}
         >
           <Icon name="folder-plus" />
+          <span class="pn-lib-foot-label">New Folder</span>
         </button>
         <span class="pn-rail-gap" />
         {touch.value && !phone.value && <CommandsButton model={model} class="pn-icon-button" />}
@@ -100,6 +101,7 @@ export function LibraryNav({ model, nb }: { readonly model: ShellModel; readonly
           onClick={() => model.open({ kind: 'settings' })}
         >
           <Icon name="settings-2" />
+          <span class="pn-lib-foot-label">Settings</span>
         </button>
       </div>
     </nav>

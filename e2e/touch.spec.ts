@@ -17,6 +17,37 @@ async function openNote(page: Page, title: string): Promise<void> {
   await expect(page.getByRole('button', { name: 'Note Actions' })).toBeVisible();
 }
 
+/** Every control a finger can reach on the screen in front, with its size, where it is under 44 × 44 pt. */
+async function smallTargets(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sel =
+      'button, a[href], input, select, [role=option], [role=treeitem], [role=menuitem], .pn-checkbox';
+    const small: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === 'hidden') continue;
+      // An input inside a label is reached through the label, and a checkbox through its wider ::before.
+      const box = el.closest('label') ?? el;
+      const b = box.getBoundingClientRect();
+      const pseudo = getComputedStyle(el, '::before');
+      const grow =
+        el.classList.contains('pn-checkbox') && pseudo.content !== 'none'
+          ? {
+              w: -parseFloat(pseudo.left) - parseFloat(pseudo.right),
+              h: -parseFloat(pseudo.top) - parseFloat(pseudo.bottom),
+            }
+          : { w: 0, h: 0 };
+      const w = b.width + grow.w;
+      const h = b.height + grow.h;
+      if (w < 44 || h < 44)
+        small.push(
+          `${el.getAttribute('aria-label') ?? el.textContent?.trim()} ${Math.round(w)}×${Math.round(h)}`,
+        );
+    }
+    return small;
+  });
+}
+
 test.describe('On a phone', () => {
   test.beforeEach(async ({ seed, page }) => {
     seed('basic');
@@ -53,6 +84,18 @@ test.describe('On a phone', () => {
     await expect(page.locator('.pn-phone-screen')).toHaveClass(/pn-phone-slide-back/);
     await page.goBack();
     await expect(folders(page)).toBeVisible();
+  });
+
+  test('every control on each screen is big enough for a finger', async ({ page }) => {
+    expect(await smallTargets(page)).toEqual([]);
+    await openNote(page, 'Welcome');
+    expect(await smallTargets(page)).toEqual([]);
+    await page.getByRole('button', { name: /^Back to / }).tap();
+    await page.getByRole('button', { name: 'Back to Folders' }).tap();
+    await expect(folders(page)).toBeVisible();
+    expect(await smallTargets(page)).toEqual([]);
+    // The footer says what its buttons do, with no hover to show a tip.
+    await expect(folders(page).getByRole('button', { name: 'New Folder' })).toContainText('New Folder');
   });
 
   test('the filter box finds a note by its text', async ({ page }) => {

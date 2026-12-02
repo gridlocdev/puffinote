@@ -600,6 +600,11 @@
   padding-top: 8px;
 }
 
+/* The footer's buttons say what they do on a phone, where there is no hover to show a tip. */
+.pn-lib-foot-label {
+  display: none;
+}
+
 .pn-notes {
   display: flex;
   flex-direction: column;
@@ -2488,7 +2493,18 @@ body {
 }
 
 .pn-shell .pn-phone-head .pn-icon-button {
+  width: 44px;
+  height: 44px;
   color: var(--pn-accent);
+}
+
+/* Icons on a phone are drawn at 24 pt, big enough to read and to aim at. */
+.pn-phone-screen .pn-phone-head .pn-icon-button .pn-icon,
+.pn-phone-screen .pn-notes-head .pn-icon-button .pn-icon,
+.pn-phone-screen .pn-lib-foot .pn-icon,
+.pn-phone-screen .pn-lib-item .pn-icon {
+  width: 24px;
+  height: 24px;
 }
 
 .pn-phone-back:active,
@@ -2547,9 +2563,37 @@ body {
 }
 
 .pn-phone-screen .pn-notes-filter {
-  height: 40px;
+  height: 44px;
   margin: 0 16px 10px;
   border-radius: 10px;
+}
+
+.pn-phone-screen .pn-notes-filter input {
+  align-self: stretch;
+  font-size: 17px;
+}
+
+.pn-phone-screen .pn-lib-foot {
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.pn-phone-screen .pn-lib-foot .pn-icon-button {
+  gap: 8px;
+  width: auto;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  color: var(--pn-accent);
+  font-size: 17px;
+}
+
+.pn-phone-screen .pn-lib-foot .pn-icon-button:active {
+  background: var(--pn-line-soft);
+}
+
+.pn-phone-screen .pn-lib-foot-label {
+  display: inline;
 }
 
 .pn-phone-screen .pn-notes-list {

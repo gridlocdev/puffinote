@@ -414,6 +414,14 @@
   cursor: pointer;
   position: relative;
 }
+/* A finger gets a 44 pt target around the box; the box itself stays the size of the text. */
+@media (pointer: coarse) {
+  .pn-checkbox::before {
+    content: '';
+    position: absolute;
+    inset: -13px -9px -13px -17px;
+  }
+}
 .pn-checkbox-inProgress::after {
   content: '';
   position: absolute;
