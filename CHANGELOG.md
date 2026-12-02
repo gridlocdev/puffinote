@@ -23,6 +23,7 @@
 
 ### Bugs fixed
 
+- In the iPhone and iPad app, holding the space bar to move the caret works in a note, instead of selecting text in the sidebar.
 - On a phone, swiping back to the last screen no longer fades it in twice, and ‹ slides the screen in from the left.
 - The iPhone and iPad app shows the puffin icon and launch screen instead of blank placeholders.
 - Typing fast on an iPhone no longer drops letters.

@@ -1,6 +1,7 @@
 import { type Cancel, nextFrame } from '../schedule.ts';
 import { blockAtLine, toggledTaskState, parseLinePrefix, type Token } from '@puffinote/markdown';
 import { isCollapsed, selectionEnd, selectionStart } from '@puffinote/text';
+import { KEYBOARD_TRACKPAD_EVENT, type KeyboardTrackpadDetail, clampToBox } from './keyboardTrackpad.ts';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { CommandCatalog } from '../commands/command.ts';
@@ -451,6 +452,31 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     });
     ro.observe(scroller);
     return () => ro.disconnect();
+  }, []);
+
+  // The keyboard trackpad (keyboardTrackpad.ts): the caret goes where the trackpad points, or the selection
+  // stretches there with a second finger.
+  const trackpadRef = useRef<(e: CustomEvent<KeyboardTrackpadDetail>) => void>(() => {});
+  trackpadRef.current = (e) => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+    e.preventDefault();
+    const d = e.detail;
+    const to = clampToBox(d, scroller.getBoundingClientRect());
+    const offset = offsetAt(to.x, to.y);
+    if (offset === null) return;
+    const anchor = d.phase === 'extend' ? sel.anchor : offset;
+    if (anchor === sel.anchor && offset === sel.caret) return;
+    goalX.current = null;
+    revealCaret.current = true;
+    state.select(anchor, offset);
+  };
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const on = (e: Event) => trackpadRef.current(e as CustomEvent<KeyboardTrackpadDetail>);
+    input.addEventListener(KEYBOARD_TRACKPAD_EVENT, on);
+    return () => input.removeEventListener(KEYBOARD_TRACKPAD_EVENT, on);
   }, []);
 
   // Find in Note's marks, drawn with the CSS Custom Highlight API so the lines' DOM stays as it is. Every render
