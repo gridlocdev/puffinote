@@ -45,7 +45,7 @@ A TypeScript notes app for folders of Markdown files. One UI runs in the browser
 
 ## Git workflow
 
-- Work in a git worktree off `main`, and rebase onto `main` before landing. Don't merge `main` into a branch.
+- Work on `main`. If a branch is used, rebase it onto `main` and land it with `git merge --ff-only`; don't merge `main` into a branch.
 - Keep commits small and coherent.
 - Use Conventional Commits with an area scope: `feat(puffinote): …`, `fix(editor): …`, `test(markdown): …`.
 - Commit only when `just check` is green and no questions are outstanding.
