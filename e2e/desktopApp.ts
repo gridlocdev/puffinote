@@ -1,8 +1,9 @@
 // Drives the desktop app for the checks. The app is a native program around the system's web view, which
 // Playwright can't attach to, so a debug build answers requests on its stdin (apps/desktop/src-tauri/src/checks.rs).
 import { spawn, type ChildProcess } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -119,7 +120,13 @@ export class Sandbox {
   /** Ends what still runs, and removes everything. */
   async clean(): Promise<void> {
     for (const app of this.apps) await app.end();
-    rmSync(this.folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    const gone = { recursive: true, force: true, maxRetries: 5, retryDelay: 200 };
+    rmSync(this.folder, gone);
+    // WebKit keeps a profile's page storage in the user's own Library, named after the profile (`own_storage` in window.rs).
+    if (process.platform !== 'darwin') return;
+    const id = createHash('sha256').update(this.profile).digest('hex').slice(0, 32);
+    const name = id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+    rmSync(path.join(homedir(), 'Library/WebKit/puffinote/WebsiteDataStore', name), gone);
   }
 }
 
