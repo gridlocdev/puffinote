@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ShellModel, toAccelerator, type NativeMenuItem } from '@puffinote/ui';
 import { nativeMenu } from '../src/nativeMenu.ts';
 
-/** The accelerators Electron gives its menu roles, per platform (Electron's `roles.ts`). */
+/** The accelerators the desktop app gives its menu roles, per platform (`menu.rs`). */
 function roleAccelerators(role: string, mac: boolean): string[] {
   const own: Record<string, string> = {
     undo: 'CmdOrCtrl+Z',

@@ -1,5 +1,4 @@
 dist
-out
 release
 pnpm-lock.yaml
 .types
@@ -10,5 +9,8 @@ node_modules
 .e2e-soak
 .types-e2e
 e2e/__screenshots__
+e2e/fixtures/electron-profile
+apps/desktop/src-tauri/target
+apps/desktop/src-tauri/gen
 apps/ios/ios
 apps/ios/www

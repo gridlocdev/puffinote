@@ -8,7 +8,7 @@ import {
 
 const MENU_ORDER: readonly CommandGroup[] = ['File', 'Edit', 'Insert', 'Format', 'View', 'Go', 'Help'];
 
-/** Clipboard items are Electron roles, so the note gets real cut/copy/paste events. Added after these ids. */
+/** Clipboard items are the system's own items (roles), so the note gets real cut/copy/paste events. Added after these ids. */
 const CLIPBOARD_AFTER = 'edit.redo';
 const CLIPBOARD: readonly NativeMenuItem[] = [
   { type: 'separator' },
@@ -52,7 +52,7 @@ const BREAKS = new Set([
 
 /**
  * The desktop app's menu bar, built from the same catalog as ⌘K. Roles bring their own accelerators, so none
- * may use a catalog shortcut: off macOS Electron's `windowMenu` has Close on Ctrl+W, which is Close Tab.
+ * may use a catalog shortcut: off macOS a Window menu's own Close would take Ctrl+W, which is Close Tab.
  */
 export function nativeMenu(catalog: CommandCatalog, mac = isMac): NativeMenuItem[] {
   const menus: NativeMenuItem[] = [];

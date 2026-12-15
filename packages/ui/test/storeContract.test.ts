@@ -1,5 +1,5 @@
 // One contract for every NotebookStore: the shell relies on these answers whatever the folder is backed by.
-// The desktop store runs over a stand-in for Electron's bridge (`fakeNativeBridge.ts`).
+// The desktop store runs over a stand-in for the desktop app's bridge (`fakeNativeBridge.ts`).
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';

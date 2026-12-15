@@ -1,6 +1,6 @@
 # Architecture
 
-Puffinote is one TypeScript code base with three hosts and a CLI. The browser, the NAS server's client and the Electron app run the same UI. The only thing that differs between them is where the notebook's files come from.
+Puffinote is one TypeScript code base with three hosts and a CLI. The browser, the NAS server's client and the desktop app run the same UI. The only thing that differs between them is where the notebook's files come from.
 
 ```
      ┌──────────────────── packages/ui (Preact + signals) ─────────────────────┐
@@ -23,10 +23,10 @@ Puffinote is one TypeScript code base with three hosts and a CLI. The browser, t
      │  DocumentBuffer · EditHistory (undo) · search · stats│
      └──────────────────────────────────────────────────────┘
 
- packages/node-files  Node only: atomic saves, per-file locks, listings and moves for desktop, server and CLI
+ packages/node-files  Node only: atomic saves, per-file locks, listings and moves for server and CLI
  apps/web      Vite entry; one static build with relative URLs (base './') for every host
  apps/server   node:http: the static client + /api/{info,roots,list,file,mkdir,move}
- apps/desktop  Electron main + sandboxed preload; loads the apps/web build via app://puffinote/
+ apps/desktop  Tauri: Rust behind a puffinoteNative bridge; shows the apps/web build in the system's web view
  apps/ios      Capacitor: the apps/web build in a web view, with a puffinoteNative bridge over a Swift files plugin
  apps/cli      `puffinote`: reads notebooks and notes with the same engine; runs from source
 ```
@@ -68,7 +68,7 @@ Puffinote is one TypeScript code base with three hosts and a CLI. The browser, t
   - `geometry.ts` maps offsets to positions and back, from the DOM the surface rendered. Clicks, arrows, selection painting and the caret all go through it.
   - `reveal.ts` decides, per line, which markers show for the current selection.
   - `commands.ts` holds the editing behaviour (Enter, Tab, pairing, line moves), and `editorCommands.ts` turns it into catalog commands.
-- **Commands (`commands/`).** `CommandCatalog` is the one list of commands. The command menu, the shortcuts, the context menus and the Electron menu bar all read it. Shortcuts are written once (`mod+shift+k`) and formatted per platform. Every run goes through `CommandCatalog.run(id, target?)`: a context menu passes the file, folder, tab or picture it was opened on as the `CommandTarget`, and the shell's `gate` refuses every command while a question waits on the user.
+- **Commands (`commands/`).** `CommandCatalog` is the one list of commands. The command menu, the shortcuts, the context menus and the desktop menu bar all read it. Shortcuts are written once (`mod+shift+k`) and formatted per platform. Every run goes through `CommandCatalog.run(id, target?)`: a context menu passes the file, folder, tab or picture it was opened on as the `CommandTarget`, and the shell's `gate` refuses every command while a question waits on the user.
 - **Notebook (`notebook/`).** `Notebook` is one open notebook as signals: the tree, the tabs, the active tab, the recent files, the settings and the notices. Every file change goes through it, so the tree, the tabs and the recent list stay reconciled with the folder. It also writes `.puffinote/session.json`. `Tab` (`tab.ts`) is one open note or picture. Its disk state (version, saved text) changes only through its own methods, which move its `generation` with it, so a refresh that read the disk before a save can tell its answer is stale. `search.ts` (`nb.textSearch`) runs Search and the Library's Filter over an index of every note's text, read again only when a note's size or time changes and saved in `.puffinote/cache/`. Open tabs' unsaved text takes the place of what was read. `transfer.ts` (`nb.transfer`) holds the archive download, the file import and the HTML and PDF export. `notebookSettings.ts` (`nb.config`) holds the user's preferences, the notebook's overrides in `.puffinote/settings.json` and the settings they resolve to. `storeWrites.ts` has the write that refuses to go over a file changed since it was read, for stores that give no versions. `trash.ts` keeps the notebook's own Trash in `.puffinote/trash/` for the stores without a system Trash (browser, NAS), using only the store's move. `notebookTrash.ts` (`nb.trash`) decides which Trash a delete goes to, and lists, restores and empties the notebook's own. `notebookPictures.ts` (`nb.pictures`) reads pictures for the editor, saves pasted ones, finds the ones no note shows and offers to delete them.
 - **Saving a note (`notebook/saveChart.ts`).** The moves a tab may make between saved, dirty, saving, failed, conflict and closed are written once as a table of rows: from a state, on an event, to a state, with what to do on the way. `Notebook` keeps the state in each tab's signals and its own bookkeeping (the write in flight, the autosave timer, the recovery copy). A random-operation test drives the table and checks it never writes twice at once or over a conflict, keeps a recovery copy of every unsaved edit and autosaves each one; another drives the real `Notebook` against a slow, failing disk. `just diagram` redraws the table below.
 
@@ -138,9 +138,9 @@ The desktop app, the NAS server and the CLI handle notebook files on disk with o
 
 ## Web (`apps/web`)
 
-- `Launcher.detect()` finds out where the page runs: inside Electron (`window.puffinoteNative`), served by the NAS server (`/api/info` answers), or a plain page.
+- `Launcher.detect()` finds out where the page runs: inside the desktop or iOS app (`window.puffinoteNative`), served by the NAS server (`/api/info` answers), or a plain page.
 - The welcome screen offers what that host can open. Recent notebooks are kept in local storage, and browser folder handles in IndexedDB.
-- The built client has a strict CSP. Pictures load from `/api/file`, from blob URLs, or from the desktop's `pnfile:` scheme.
+- The built client has a strict CSP. Pictures and videos load from `/api/file`, from blob URLs, or from the desktop's `pnfile:` scheme.
 
 ## Server (`apps/server`)
 
@@ -162,15 +162,20 @@ The desktop app, the NAS server and the CLI handle notebook files on disk with o
 
 ## Desktop (`apps/desktop`)
 
-- **Isolation.** The renderer runs with `sandbox`, `contextIsolation` and no Node.
-- **Bridge.** The preload exposes one object, `window.puffinoteNative`. The contract is in `bridge.ts`, mirrored in `packages/ui/src/platform/nativeStore.ts` and in the inlined channel names of `preload.cts`. Keep the three in step.
-- **Loading.** The UI loads from `app://puffinote/`, a privileged standard scheme backed by `out/web`. Navigation away is blocked, and links open in the system browser. Pictures load from `pnfile://local/<path>`, served only inside granted folders or beside a file open on its own.
-- **Grants.** The renderer may only touch folders the user handed over: the open dialog, `open-file`, argv, or an earlier open, kept in `granted-files.json` under userData. Any other folder asks first. Every IPC call must come from an `app://puffinote/` frame. A window for one Markdown file (PRD §3.2) loads `index.html?file=<path>` and gets no folder grant: `SingleFileAccess` lets it write that file alone and read inside its folder (pictures), held in memory for the window's life. In the renderer, `SingleFileStore` wraps a `NativeStore` on the folder, lists the file alone and keeps `.puffinote/` in memory. The menu bar follows the window in front: each window's last menu is put back when it gets focus.
-- **Files.** Saves are atomic with a conflict check on the file's mtime, size and inode (the mtime alone misses a write within the same second on a disk with coarse times), and one save per file at a time. A save checks the grant again once it has its turn and after making its folders, so a folder swapped for a link out while it waited isn't written through. The version a save records comes from the written file's own handle, before the rename. A read-only file is refused, not replaced. Deletes go to the Trash. A folder watcher reports changes, debounced, and leaves out the app's own temp files and saves.
-- **PDF export.** `savePdf` asks where to save, then `pdf.ts` lays the note's exported HTML out in a hidden window (scripts off, its own in-memory session that loads only the document and `data:` pictures) and `printToPDF` writes it. The browser prints the same HTML from a hidden sandboxed frame instead (`packages/ui/src/platform/print.ts`).
-- **Menu and window.** The native menu is built from the renderer's catalog. The close guard asks the renderer about unsaved tabs; if it doesn't answer within 3 s, the user may force the close. If the page crashes while the window stays open, a dialog says so and Reload loads it again (`recovery.ts`); a headless run reloads without asking.
-- **Build.** Vite bundles the main process into `out/main.js`, `@puffinote/node-files` included, so the packaged app needs no `node_modules`. tsc compiles the sandboxed preload on its own (`tsconfig.build.json`).
-- **`PUFFINOTE_HEADLESS=1`** renders offscreen with no window or Dock icon, for automated checks.
+The app is written in Rust with Tauri 2, in `src-tauri/`. It shows the page in the system's own web view: WKWebView on macOS, WebView2 on Windows, WebKitGTK on Linux.
+
+- **Bridge.** `bridge.js` runs before the page and defines one object, `window.puffinoteNative`. The contract is in `packages/ui/src/platform/nativeStore.ts`; each call is a command in `commands.rs`. Saves, moves and deletes go one at a time in the order the page asked for them, whatever order the answers come in. Keep the bridge, the commands and the test stand-in (`packages/ui/test/fakeNativeBridge.ts`) in step.
+- **Isolation.** The page gets no Tauri plugin and no permission of its own (there are no capabilities): it can only call the app's commands, and each checks that the app's own page is calling. The CSP in `apps/web/vite.config.ts` applies. Navigation away is blocked, and links open in the system browser.
+- **Pictures and videos** load from `pnfile://` (`media.rs`), served only inside granted folders or beside a file open on its own, with the byte ranges a video player asks for.
+- **Grants (`grants.rs`).** The page may only touch folders the user handed over: the open dialog, Finder, the command line, or an earlier open, kept in `granted-folders.json` in the app's data folder. Any other folder asks first. A window for one Markdown file (PRD §3.2) loads `index.html?file=<path>` and gets no folder grant: it may write that file alone and read inside its folder (pictures), for the window's life. In the page, `SingleFileStore` wraps a `NativeStore` on the folder, lists the file alone and keeps `.puffinote/` in memory. The menu bar follows the window in front: each window's last menu is put back when it gets focus.
+- **Files (`files.rs`).** The rules of `packages/node-files`: saves are atomic with a conflict check on the file's mtime, size and inode (the mtime alone misses a write within the same second on a disk with coarse times), and one save per file at a time. A save checks the grant again once it has its turn and after making its folders, so a folder swapped for a link out while it waited isn't written through. The version a save records comes from the written file's own handle, before the rename. A read-only file is refused, not replaced. Deletes go to the Trash. A folder watcher (`watch.rs`) reports changes, debounced, and leaves out the app's own temp files and saves.
+- **Opening (`opening.rs`).** Files and folders come from the command line, from Finder (as events, the first of which can arrive before the app is set up) and from a second start, which hands its arguments to the running app and ends.
+- **PDF export.** `savePdf` asks where to save, then `pdf.rs` lays the note's exported HTML out in a web view no one sees (scripts off, loading nothing but the document) and macOS's print system writes it. On Windows and Linux, and in the browser, the page prints the same HTML from a hidden sandboxed frame instead (`packages/ui/src/platform/print.ts`).
+- **Closing (`window.rs`).** The page is asked about unsaved tabs, after the keys still on their way to it have arrived. If it doesn't answer within 3 s, the user may force the close. The window hides, the page gets its `pagehide`, and the window goes once every request it made is answered. The app itself ends a second after that: WebKit writes local storage from another process up to half a second late, and it holds the recovery copies and the session.
+- **A page that stops.** The system may end the web view's process. The window then loads its page again: at once when nobody sees it, else after asking. Unsaved text comes back from its recovery copy.
+- **Data folder.** `Puffinote` in the system's place for app data, or `--user-data-dir=<folder>`. A profile named that way also gets its own web storage, its own second-start check, and nothing from the usual one.
+- **From the Electron version.** Versions up to 1.1.0 were Electron apps with the same data folder. `electron_import.rs` reads their local storage (LevelDB) on the first start and the bridge puts it in the page's storage where nothing is there yet, so recent notebooks, zoom, theme and recovery copies carry over. `electron-import.json` marks it as done. The old files stay.
+- **`PUFFINOTE_HEADLESS=1`** runs the app with nothing on the screen, for automated checks. It refuses to start without a `--user-data-dir` of its own. Dialogs, links and deletes are recorded instead of done. Debug builds also take requests on standard input (`checks.rs`) that press keys, click, compose, drag and take pictures.
 
 ## iOS (`apps/ios`)
 
@@ -191,6 +196,6 @@ The desktop app, the NAS server and the CLI handle notebook files on disk with o
 
 - Vitest runs every package's and app's `test/` folder in Node. The UI tests cover models and pure functions (the shell model, the notebook, rendering decisions); the drawn UI is checked headlessly in a browser.
 - The editor's offset ↔ visual map and the incremental tokenizer have dedicated suites. The incremental tests compare against a full re-tokenization.
-- `just check` is the gate: Prettier, ESLint, `tsc -b`, Vitest, then the build.
+- `just check` is the gate: Prettier, ESLint, `tsc -b`, Vitest, the build, then the desktop app's Rust code (rustfmt, Clippy, its tests).
 
 Setup, commands and workflows are in the [development guide](development.md).

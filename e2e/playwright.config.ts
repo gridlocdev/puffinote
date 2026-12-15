@@ -27,18 +27,18 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'web', testIgnore: /desktop\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'web', testIgnore: /desktop.*\.spec\.ts/, use: { ...devices['Desktop Chrome'] } },
     // The desktop app's engine on macOS (WKWebView) and Linux (WebKitGTK), and the iOS app's.
     {
       name: 'webkit',
-      testIgnore: /desktop\.spec\.ts/,
+      testIgnore: /desktop.*\.spec\.ts/,
       // Its clipboard is the computer's own, and it can't pretend to have a status bar.
       grepInvert: /@own-clipboard|@safe-area/,
       // Its own screenshots: WebKit draws text its own way.
       snapshotPathTemplate: '{testDir}/__screenshots__/webkit/{testFileName}/{arg}{ext}',
       use: { ...devices['Desktop Safari'] },
     },
-    { name: 'desktop', testMatch: /desktop\.spec\.ts/ },
+    { name: 'desktop', testMatch: /desktop.*\.spec\.ts/ },
   ],
   webServer: {
     command: `node ${SERVER_COMMAND.join(' ')}`,

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Renders Puffinote's icon (apps/desktop/assets/icon.svg, 1024x1024 on Apple's grid: an 824 tile at
-# 100,100) into the platform icon files in apps/desktop/build, where electron-builder and the dev launcher
-# find them. Run it with `just icons` after editing the SVG, and commit the results.
+# 100,100) into the platform icon files in apps/desktop/build, where
+# tauri.conf.json finds them. Run it with `just icons` after editing the SVG, and commit the results.
 #
 #   make-icons.sh [<icon.svg> <out-dir>] [--work DIR]
 #

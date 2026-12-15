@@ -2,7 +2,8 @@ import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 
 // Strict CSP for the built client only — the dev server's HMR needs inline scripts. Pictures in notes load
-// from the NAS API ('self'), as blobs read through a store, or from the desktop app's pnfile: protocol.
+// from the NAS API ('self'), as blobs read through a store, or from the desktop app's pnfile: protocol
+// (http://pnfile.localhost on Windows), and videos likewise. The page reaches the desktop app through ipc:.
 const csp: Plugin = {
   name: 'puffinote-csp',
   apply: 'build',
@@ -12,7 +13,7 @@ const csp: Plugin = {
       attrs: {
         'http-equiv': 'Content-Security-Policy',
         content:
-          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: pnfile:; connect-src 'self'; object-src 'none'; base-uri 'none'",
+          "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: pnfile: http://pnfile.localhost; media-src 'self' blob: pnfile: http://pnfile.localhost; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'",
       },
       injectTo: 'head-prepend',
     },
@@ -20,7 +21,7 @@ const csp: Plugin = {
 };
 
 // `base: './'` keeps every asset URL relative, so one build serves from the NAS server, from a sub-path behind
-// a reverse proxy, and from Electron's app:// protocol.
+// a reverse proxy, and from inside the desktop app.
 export default defineConfig({
   base: './',
   plugins: [preact(), csp],

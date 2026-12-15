@@ -1,0 +1,34 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Puffinote",
+  "version": "../package.json",
+  "identifier": "dev.gridloc.puffinote",
+  "build": {
+    "frontendDist": "../../web/dist"
+  },
+  "app": {
+    "macOSPrivateApi": true,
+    "windows": []
+  },
+  "bundle": {
+    "active": true,
+    "category": "Productivity",
+    "copyright": "MIT License",
+    "icon": ["../build/icon.icns", "../build/icon.ico", "../build/icon.png"],
+    "targets": ["app", "dmg", "nsis", "appimage"],
+    "fileAssociations": [
+      {
+        "ext": ["md", "markdown", "mdown", "mkd"],
+        "name": "Markdown Document",
+        "description": "Markdown document",
+        "mimeType": "text/markdown",
+        "role": "Editor",
+        "rank": "Alternate"
+      }
+    ],
+    "macOS": {
+      "minimumSystemVersion": "13.0",
+      "signingIdentity": "-"
+    }
+  }
+}

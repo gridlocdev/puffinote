@@ -13,7 +13,7 @@ The code cites this document as `PRD §n`. If you renumber a section, update tho
 - **Three hosts, one client:**
   - **Web:** a static page that opens a folder from disk, or the browser's private storage.
   - **NAS:** the same page, served by a small Node server that exposes named folders.
-  - **Desktop:** an Electron app that opens folders from disk.
+  - **Desktop:** an app (Tauri) that opens folders from disk.
 - **A CLI**, `puffinote`, reads notebooks and notes for scripts and CI (§12).
 
 ## 2. Goals and non-goals
@@ -23,7 +23,7 @@ The code cites this document as `PRD §n`. If you renumber a section, update tho
 - **The files are the source of truth.** The app keeps no database. A note is a file, a folder is a folder, and the app's own state lives in `.puffinote/` inside the notebook (§5).
 - **Keyboard first.** Every command is in the command menu (⌘K) and in the native menu bar on the desktop. Files can be reached with Quick Open (⌘O), and the whole tree works from the keyboard (§6.1).
 - **The same behaviour in every host.** One UI package runs everywhere. A host only supplies a `NotebookStore` (§3).
-- **Few dependencies.** Preact and `@preact/signals` at runtime. Vite, Electron and electron-builder to build. Nothing else without the owner's approval.
+- **Few dependencies.** Preact and `@preact/signals` at runtime. Vite to build. The desktop app is Tauri, with the few Rust crates in `apps/desktop/src-tauri/Cargo.toml`. Nothing else without the owner's approval.
 
 ### 2.2 Non-goals
 
@@ -38,11 +38,11 @@ The code cites this document as `PRD §n`. If you renumber a section, update tho
 | --- | --- | --- |
 | Web | The browser's origin-private folder (every browser; no folders from disk) | Re-read the tree when the window gets focus |
 | NAS | Folders named in `PUFFINOTE_ROOTS` on the server, browsed from the welcome screen | ETags; re-read the tree on focus |
-| Desktop | Any folder on disk: the open dialog, the Dock, `puffinote <folder>`, or Recent; a Markdown file on its own (§3.2) | A folder watcher in the main process; re-read the tree on focus too |
+| Desktop | Any folder on disk: the open dialog, the Dock, `puffinote <folder>`, or Recent; a Markdown file on its own (§3.2) | A folder watcher; re-read the tree on focus too |
 | iOS | Any folder picked in the Files picker: On My iPhone, iCloud Drive or another provider (§3.3) | A file presenter on the folder; re-read the tree when the app comes back |
 
 - **The desktop window** opens where it was when it last closed: its size, place and whether it was maximized, in `window-state.json` in the app's user-data folder. If that place is no longer on any screen (a display was unplugged), the window opens centred on the screen the pointer is on; one partly off its screen is moved fully onto it and shrunk to fit. The first time, it fills the usable part of the screen the pointer is on. A headless run (`PUFFINOTE_HEADLESS=1`) neither reads nor writes it.
-- **One build serves all three.** The page detects at runtime whether it is in Electron, served by the NAS server, or a plain page. There is no build flag.
+- **One build serves all three.** The page detects at runtime whether it is in the desktop app, served by the NAS server, or a plain page. There is no build flag.
 - **Start-up opens a notebook, not a welcome screen.** The last notebook reopens. Otherwise a browser opens its browser notebook, and a NAS server with one root opens that root. **A browser never opens a folder from disk**, in any browser: Chromium's File System Access API was dropped (Chrome and Edge aren't tested here), and `<input webkitdirectory>` gives only a read-only copy. A folder on disk is the desktop app's job. Open Notebook… (⇧⌘O) brings up the folder dialog in the desktop app and the server's folders on a NAS; a plain browser has only its own notebook, so the command is hidden there. **The welcome screen** shows only where there's a choice: the desktop app with nothing to reopen, a NAS server with several roots (and Open Notebook on a NAS), or when the browser can't keep a notebook. While start-up opens a notebook, the page shows only "Opening …". **Close Notebook** (in the notebook menu and the command menu, everywhere but a single-file window) asks about unsaved notes, closes the notebook and shows the welcome screen; the next start shows it too, instead of reopening the last notebook, until a notebook is opened again.
 - **The browser notebook asks to be kept.** When it opens, Puffinote asks the browser for persistent storage (`navigator.storage.persist()`), so the notes aren't evicted when the disk runs low. It doesn't wait for the answer: Firefox may ask the user, and Chrome and Safari decide on their own. A refusal, or a browser without the API, changes nothing. Safari still deletes a site's storage after seven days without a visit unless the site was added to the Home Screen or Dock; that is outside Puffinote’s control, so download a notebook that matters now and then (Download Notebook, §5).
 - **A NAS request that gets no answer fails after 20 seconds** (the first check for a server, 5), with "The server didn't answer within 20 seconds." A save that fails this way stays unsaved, as any failed save does.
@@ -54,7 +54,7 @@ The desktop app checks GitHub for a newer release. It never downloads or install
 
 - **Once a day, on start**, a packaged app asks GitHub's API for the latest release (not a draft or pre-release). If it's newer than the running version and the user hasn't skipped it, a dialog says so with **Download** (opens the release page in the browser), **Later**, and **Skip This Version**.
 - **Check for Updates…** (the app menu on macOS, Help elsewhere) checks at once (or, while the automatic check is running, right after it) and always answers: a newer version, "up to date", or why it couldn't check. It shows a skipped version too.
-- **Check for updates automatically** is a checkbox in the dialog. The choice, the skipped version and the time of the last check live in `updates.json` in the app's user data folder, not in the notebook settings.
+- **Check for updates automatically** is a checkbox in the dialog on macOS and an item in the Help menu elsewhere. The choice, the skipped version and the time of the last check live in `updates.json` in the app's user data folder, not in the notebook settings.
 - A development build (`just desktop`) and a headless one never check on their own; `PUFFINOTE_NO_UPDATE_CHECK=1` turns the automatic check off too.
 
 ### 3.2 One Markdown file on its own (desktop)
@@ -64,7 +64,7 @@ The desktop app can open a single Markdown file (`.md`, `.markdown`, `.mdown`, `
 - **Ways in:** double-click it in Finder or Explorer with Puffinote as the default app for Markdown (the app registers the extensions as an Editor; choose it in Get Info › Open with › Change All, or Windows' Open with), drop it on the Dock icon, or run `puffinote Note.md` (`just install-cli` puts the command on PATH). A folder named the same ways still opens as a notebook.
 - **Its own window.** Each file opens in a window of its own, page-sized in the middle of the screen, each further one a step down and right. Opening a file that already has a window brings that window to the front. Launched for files alone, the app opens only their windows, not the last notebook. A single-file window never takes over the notebook window, and a folder opened later goes to the notebook window.
 - **Just that file.** The window shows the note and its status bar: no rail, sidebar or tabs. The notebook commands (new note or folder, Quick Open, rename, delete, Move To, trash, tabs, the sidebar panels, Open Notebook…) are hidden, and Close Tab becomes Close Window (⌘W), asking about unsaved changes first. Saving, Revert, find and replace, export, zoom and Settings work as in a notebook.
-- **Touches nothing else.** The main process lets the window write only that file and read only inside its folder (the pictures the note shows). Puffinote keeps no `.puffinote` folder beside the file: the window's session and the This Notebook settings last only while it is open. A pasted picture can't be saved next to the note, so it is refused with "This window edits only “Note.md”." Recovery copies of unsaved edits are kept as for a notebook, keyed by the file's path.
+- **Touches nothing else.** The app lets the window write only that file and read only inside its folder (the pictures the note shows). Puffinote keeps no `.puffinote` folder beside the file: the window's session and the This Notebook settings last only while it is open. A pasted picture can't be saved next to the note, so it is refused with "This window edits only “Note.md”." Recovery copies of unsaved edits are kept as for a notebook, keyed by the file's path.
 - **Outside changes** to the file show as in a notebook: the window watches the file's folder (not the folders inside it) and reports the file alone.
 - The file isn't added to Recent Notebooks; the OS's recent documents list has it.
 
@@ -229,7 +229,7 @@ Everything works with a finger on a 390 px screen, in a phone's browser and in t
 
 ### 8.1 The command catalog and the command menu
 
-- **One catalog.** Every command has an id, a title, a group, an optional shortcut, and `enabled`/`active` predicates. The command menu, the shortcuts, the context menus and the Electron menu bar all read it.
+- **One catalog.** Every command has an id, a title, a group, an optional shortcut, and `enabled`/`active` predicates. The command menu, the shortcuts, the context menus and the desktop menu bar all read it.
 - **The command menu (⌘K)** filters the catalog as you type. Recent commands come first while the query is empty. A disabled command still shows, dimmed, and does nothing.
 - Ids start with `shell.`, `view.`, `edit.`, `format.`, `insert.` or `help.`.
 
@@ -241,7 +241,7 @@ Everything works with a finger on a 390 px screen, in a phone's browser and in t
 - **Input methods.** While an IME composition is open (Japanese, Chinese, Korean), its keys belong to it: Enter that commits a conversion, Escape that cancels it and arrows that pick a candidate run no shortcut, in the note or in the find bar.
 - **Keys in the command menu, Go to File and Move To.** ↓ and Tab move the highlight down, ↑ and Shift+Tab up, stopping at the ends; Page Down and Page Up move eight. Enter picks, Escape closes. Focus stays in the search field.
 - **Resolution order:** an open overlay (a dialog, the command menu) gets keys first. Then the shell's reserved set: ⌘K, ⌘O, ⌘N, ⇧⌘N, ⌘S, ⌘W, ⌥⌘W, ⇧⌘T, ⇧⌘], ⇧⌘[, ⌥⌘S, ⌥⌘E, ⌘\, ⌘, (Settings), ⇧⌘O, ⌘F, ⌥⌘F (Ctrl+H elsewhere), ⇧⌘F, ⌘G, ⇧⌘G and ⌘P (Export as PDF). Then the editor.
-- The desktop menu bar's built-in items (clipboard, Window) never take a catalog shortcut. On Windows and Linux the Window menu has Minimize only, since Electron's own Close would take Ctrl+W from Close Tab.
+- The desktop menu bar's built-in items (clipboard, Window) never take a catalog shortcut. On Windows and Linux the Window menu has Minimize only, since a Close there would take Ctrl+W from Close Tab.
 - While a question is up (Save changes?, a name to type), menu-bar commands do nothing. Quitting or opening another folder still works: its own question replaces the open one, which is answered Cancel.
 - In a text field other than the note (a dialog, the filter box), editing shortcuts keep the field's own behaviour. For example, ⌘A selects the field's text.
 
@@ -368,7 +368,7 @@ Exported HTML must be safe to open. Every attribute value is escaped, including 
 
 **Export as HTML…** (File menu and command menu, for the note in front) saves the note as one standalone `.html` file named after the note (`Trip.md` → `Trip.html`, title `Trip`), from the editor's text, unsaved changes included. It uses this renderer and stylesheet, which follow the system's light or dark appearance (`prefers-color-scheme`). Every picture the note shows from the notebook (`![](…)`, and `![[name.png]]` wiki embeds, found by name as the editor finds them, §10.6; read through the notebook's store like any file) is embedded as a `data:` URL, so the file works on its own. An embed's width (`![[name.png|300]]`) carries over. A picture stays a link to its relative path, and a notice names it, when it is missing or unreadable, isn't a raster type the renderer accepts (PNG, JPEG, GIF, WebP, AVIF, BMP; an SVG stays a link), is larger than 10 MB, or would take the embedded pictures past 50 MB. Web pictures (`https:`) stay links. A `![[…]]` embed that names no picture in the notebook exports as its text. The file is handed over as a download: the browser saves it where it saves downloads, and the desktop app asks where to save it.
 
-**Export as PDF…** (File menu and command menu, ⌘P) prints the same standalone HTML, pictures embedded the same way. In the browser and the NAS client it is printed from a hidden frame (no scripts run in it) and the browser's print dialog opens, where Save as PDF is one choice; only the note prints, none of the app. The desktop app asks where to save the PDF (suggesting the note's name with `.pdf`), lays the HTML out in a hidden window with scripts off that loads nothing but the document and its embedded pictures, and writes the PDF atomically. Web pictures don't print. The stylesheet's print rules: always light, 18 mm top and bottom and 16 mm side margins, the full page width, 11 pt text, long code lines wrapped, no page break inside a code block, picture, table row, quote or task, and none straight after a heading.
+**Export as PDF…** (File menu and command menu, ⌘P) prints the same standalone HTML, pictures embedded the same way. In the browser and the NAS client it is printed from a hidden frame (no scripts run in it) and the browser's print dialog opens, where Save as PDF is one choice; only the note prints, none of the app. The macOS app asks where to save the PDF (suggesting the note's name with `.pdf`), lays the HTML out in a hidden window with scripts off that loads nothing but the document and its embedded pictures, and writes the PDF atomically. On Windows and Linux the desktop app opens the print dialog, as the browser does. Web pictures don't print. The stylesheet's print rules: always light, 18 mm top and bottom and 16 mm side margins, the full page width, 11 pt text, long code lines wrapped, no page break inside a code block, picture, table row, quote or task, and none straight after a heading.
 
 ### 10.6 Pasted and dropped pictures
 
@@ -513,5 +513,5 @@ Editing never rewrites untouched bytes. The document is the source of truth and 
 - **Form controls.** Selects, checkboxes and search fields keep their native behaviour (keyboard, screen readers, the system's own picker) and take the app's look in light and dark: a select has the app's border and a chevron with room on its right, a checkbox takes the accent, a search field's clear button is a muted ×, and native popups and scrollbars follow the app's theme rather than the system's.
 - **Reduced motion.** When the system asks for reduced motion, nothing animates or transitions: the caret stays solid, and menus and popups appear at once and take the keyboard straight away.
 - **Themes.** Light and dark, following the system by default. Colours are tokens; dark uses neutral greys, as Cellestra does. On macOS the desktop window hides its title bar and draws its own 28px one in the chrome colour, showing the window title. The desktop window's own background matches the theme, and a closing window hides before its page unloads, so neither a resize nor quitting flashes white.
-- **Security.** The desktop renderer is sandboxed with context isolation, and its bridge only touches folders the user granted. The NAS server confines paths to their roots. Notes cannot run script: the built client has a strict CSP.
+- **Security.** The desktop page reaches the system only through its bridge, which only touches folders the user granted. The NAS server confines paths to their roots. Notes cannot run script: the built client has a strict CSP.
 - **Portability.** The engine packages (`@puffinote/text`, `@puffinote/markdown`) use no DOM or Node APIs (ESLint enforces this). They run in a browser, a worker and Node.

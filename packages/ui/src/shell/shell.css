@@ -200,7 +200,7 @@
   height: 34px;
   /* Clear of the traffic lights on the left, and balanced on the right. */
   padding: 0 84px;
-  -webkit-app-region: drag;
+  --app-region: drag;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -1964,11 +1964,11 @@ input:disabled {
 /* Under the macOS traffic lights the bar moves the window, as the title bar it covers does. */
 .pn-window .pn-preview-bar {
   padding-left: 84px;
-  -webkit-app-region: drag;
+  --app-region: drag;
 }
 
 .pn-window .pn-preview-tools {
-  -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 /* ----- Keyboard Shortcuts (PRD §8.3) ----- */

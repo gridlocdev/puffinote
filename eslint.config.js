@@ -5,8 +5,9 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
-      '**/out/**',
       '**/release/**',
+      'apps/desktop/src-tauri/gen/**',
+      'apps/desktop/src-tauri/target/**',
       '**/.types/**',
       '**/node_modules/**',
       '.types-e2e/**',
@@ -37,11 +38,34 @@ export default tseslint.config(
     },
   },
   {
+    // Runs in the desktop app's page before its own scripts; __HOST__ is filled in by window.rs.
+    files: ['apps/desktop/src-tauri/src/bridge.js'],
+    languageOptions: {
+      globals: Object.fromEntries(
+        [
+          '__HOST__',
+          'addEventListener',
+          'console',
+          'dispatchEvent',
+          'Element',
+          'getComputedStyle',
+          'localStorage',
+          'MessageChannel',
+          'navigator',
+          'PageTransitionEvent',
+          'sessionStorage',
+          'setTimeout',
+          'TextDecoder',
+        ].map((name) => [name, 'readonly']),
+      ),
+    },
+  },
+  {
     files: ['**/scripts/**/*.mjs'],
     languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } },
   },
   {
-    // The engine packages must stay portable: browser, worker, Node, Electron renderer.
+    // The engine packages must stay portable: browser, worker, Node, desktop app.
     files: ['packages/text/**/*.ts', 'packages/markdown/**/*.ts'],
     // The random-operation runner reads its seeds from the environment; it runs only under Vitest in Node.
     ignores: ['packages/*/test/support/**'],

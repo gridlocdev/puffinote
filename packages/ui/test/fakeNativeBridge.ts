@@ -1,4 +1,4 @@
-// A stand-in for the desktop app's Electron bridge: the same calls and error markers as its main process,
+// A stand-in for the desktop app's bridge: the same calls and error markers as its Rust side,
 // on a real folder through the shared Node file code, so NativeStore can run the store contract.
 import { FileError, FileLocks, listFolder, moveEntry, writeAtomic } from '@puffinote/node-files';
 import { mkdir, open, rm, stat } from 'node:fs/promises';

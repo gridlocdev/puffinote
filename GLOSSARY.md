@@ -20,7 +20,7 @@ The words Puffinote's code, docs and interface use for its own ideas. Use these 
 
 **Host**: Where Puffinote runs and how it reaches the notebook's files: desktop, browser, NAS or iOS. One build serves all four. _Avoid_: platform, target
 
-**Desktop**: The Electron app. It opens any folder on disk.
+**Desktop**: The desktop app, built with Tauri. It opens any folder on disk.
 
 **Browser notebook**: The notebook the browser keeps in its origin-private storage. A browser never opens a folder from disk. _Avoid_: web notebook, local notebook
 

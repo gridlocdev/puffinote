@@ -11,7 +11,6 @@
   "effect: packages/ui/src/shell/TabStrip.tsx": 1,
   "effect: packages/ui/src/shell/panels.tsx": 3,
   "empty-catch: apps/cli/src/commands/notebook.ts": 1,
-  "empty-catch: apps/desktop/src/files.ts": 2,
   "empty-catch: apps/web/src/launcher.ts": 2,
   "empty-catch: packages/ui/src/notebook/noteMeta.ts": 1,
   "empty-catch: packages/ui/src/notebook/notebookPictures.ts": 1,
@@ -21,7 +20,6 @@
   "key-listener: packages/ui/src/shell/FileTree.tsx": 1,
   "key-listener: packages/ui/src/shell/LibraryLayout.tsx": 1,
   "key-listener: packages/ui/src/shell/Shell.tsx": 1,
-  "size: apps/desktop/src/main.ts": 1,
   "size: packages/markdown/src/html/htmlRenderer.ts": 1,
   "size: packages/ui/src/editor/MarkdownEditor.tsx": 1,
   "size: packages/ui/src/editor/commands.ts": 1,
@@ -29,7 +27,5 @@
   "size: packages/ui/src/shell/shellModel.ts": 1,
   "storage: apps/web/src/launcher.ts": 2,
   "storage: packages/ui/src/shell/shellModel.ts": 3,
-  "swallowed-promise: apps/desktop/src/main.ts": 3,
-  "swallowed-promise: apps/desktop/src/updates.ts": 1,
   "swallowed-promise: packages/ui/src/platform/browserStore.ts": 2
 }

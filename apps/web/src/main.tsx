@@ -78,7 +78,7 @@ if (singleFile !== null) {
 // Dev-only handle for poking at the app from the console.
 if (import.meta.env.DEV) Object.assign(globalThis, { puffinote: { model, launcher } });
 
-// ── Electron ────────────────────────────────────────────────────────────
+// ── Desktop and iOS apps ────────────────────────────────────────────────────────────
 const native = host.native;
 if (native) {
   const catalog = model.menuCatalog;

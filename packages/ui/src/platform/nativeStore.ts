@@ -31,7 +31,7 @@ export interface NativeMenuItem {
 }
 
 /**
- * The Electron bridge (the desktop preload exposes it as `window.puffinoteNative`). Paths are absolute; the
+ * The bridge to the desktop or iOS app (`window.puffinoteNative`). Paths are absolute; the
  * NativeStore maps them to notebook paths. Errors cross IPC as messages; conflicts start with CONFLICT_*.
  */
 export interface PuffinoteNative {
@@ -96,13 +96,13 @@ export const CONFLICT_CHANGED = 'PUFFINOTE_CONFLICT_CHANGED';
 export const CONFLICT_EXISTS = 'PUFFINOTE_CONFLICT_EXISTS';
 export const NOT_FOUND = 'PUFFINOTE_NOT_FOUND';
 
-/** The Electron bridge, or null in a plain browser. */
+/** The app's bridge, or null in a plain browser. */
 export function nativeBridge(): PuffinoteNative | null {
   return (globalThis as { puffinoteNative?: PuffinoteNative }).puffinoteNative ?? null;
 }
 
 /**
- * A notebook folder on disk, through Electron's main process or the iOS app's bridge. Versions are the mtime,
+ * A notebook folder on disk, through the desktop or iOS app's bridge. Versions are the mtime,
  * size and inode.
  */
 export class NativeStore implements NotebookStore {

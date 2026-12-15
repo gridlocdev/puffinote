@@ -68,17 +68,17 @@ build:
 build-web:
     pnpm --filter @puffinote/web build
 
-# Build the desktop app's main process and copy the web client into apps/desktop/out.
+# Build the desktop app for testing, with the web client inside (a debug build, not packaged).
 [group('build')]
 build-desktop: build-web
-    pnpm --filter @puffinote/desktop build
+    pnpm --filter @puffinote/desktop build:debug
 
 # Package the desktop app for this OS into apps/desktop/release (.dmg and .zip on macOS).
 [group('build')]
 package-desktop: build-web
     pnpm --filter @puffinote/desktop package
 
-# Package an unpacked app only (faster; for local testing).
+# Package the .app only (macOS, faster; for local testing).
 [group('build')]
 package-desktop-dir: build-web
     pnpm --filter @puffinote/desktop package --dir
@@ -196,7 +196,7 @@ run-docker tag="puffinote:latest":
 
 # ── Quality ───────────────────────────────────────────────────────────────
 
-# Everything CI checks: format, lint, typecheck, tests, build.
+# Everything CI checks: format, lint, typecheck, tests, build, and the desktop app's Rust code.
 [group('quality')]
 check:
     pnpm check
@@ -223,7 +223,7 @@ diagram:
 e2e *args: build-web
     pnpm exec playwright test -c e2e/playwright.config.ts --project=web "$@"
 
-# The same scenarios on WebKit, the engine of Safari.
+# The same scenarios on WebKit, the engine of Safari, of the desktop app on macOS and Linux, and of the iOS app.
 [group('quality')]
 [positional-arguments]
 e2e-webkit *args: build-web
@@ -241,7 +241,7 @@ e2e-update *args: build-web
 drive *steps: build-web
     node e2e/drive.ts "$@"
 
-# Desktop smoke test: the built Electron app, headless, on a throwaway profile and a copy of the fixture notebook.
+# The desktop app's scenarios: the debug build, headless, on throwaway profiles and copies of the fixture notebook.
 [group('quality')]
 e2e-desktop: build-desktop
     pnpm exec playwright test -c e2e/playwright.config.ts --project=desktop
@@ -314,7 +314,7 @@ setup:
 # Remove build output.
 [group('housekeeping')]
 clean:
-    rm -rf packages/*/dist apps/web/dist apps/ios/dist apps/ios/www apps/desktop/out "{{ release }}" apps/desktop/node_modules/.cache/puffinote-dev
+    rm -rf packages/*/dist apps/web/dist apps/ios/dist apps/ios/www apps/desktop/src-tauri/target apps/desktop/src-tauri/gen "{{ release }}"
     rm -rf .e2e-data .e2e-results .e2e-report .e2e-soak .types-e2e
     find . -name '*.tsbuildinfo' -not -path '*/node_modules/*' -delete
 
