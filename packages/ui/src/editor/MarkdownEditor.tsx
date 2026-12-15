@@ -167,6 +167,20 @@ function textWidth(el: HTMLElement, text: string): number {
   return Math.ceil(ctx.measureText(text).width);
 }
 
+/** A box for each of `boxes` (places on the page), to put in a layer of the content that starts at `origin`. */
+function drawBoxes(origin: DOMRect, boxes: readonly DOMRect[], className: string): DocumentFragment {
+  const frag = document.createDocumentFragment();
+  for (const r of boxes) {
+    const div = document.createElement('div');
+    div.className = className;
+    div.style.transform = `translate(${r.left - origin.left}px, ${r.top - origin.top}px)`;
+    div.style.width = `${r.width}px`;
+    div.style.height = `${r.height}px`;
+    frag.appendChild(div);
+  }
+  return frag;
+}
+
 /** The links a ⌘-click may open (PRD §10.3). */
 export function isOpenableLink(url: string): boolean {
   return /^(https?:|mailto:)/i.test(url.trim());
@@ -187,6 +201,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   const selectionRef = useRef<HTMLDivElement>(null);
   /** Over the content: tints the pictures inside the selection, which hide the highlight drawn behind them. */
   const pictureTintRef = useRef<HTMLDivElement>(null);
+  const findRef = useRef<HTMLDivElement>(null);
   const goalX = useRef<number | null>(null);
   const composing = useRef(false);
   /** Where the open composition's text is in the note, and that text, while it is being written there. */
@@ -411,20 +426,8 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       for (const r of lineSelectionRects(el, from, to, line < b.line)) rects.push(r);
       for (const r of selectedPictureRects(el, from, to)) pictures.push(r);
     }
-    const draw = (boxes: readonly DOMRect[], className: string): DocumentFragment => {
-      const frag = document.createDocumentFragment();
-      for (const r of boxes) {
-        const div = document.createElement('div');
-        div.className = className;
-        div.style.transform = `translate(${r.left - origin.left}px, ${r.top - origin.top}px)`;
-        div.style.width = `${r.width}px`;
-        div.style.height = `${r.height}px`;
-        frag.appendChild(div);
-      }
-      return frag;
-    };
-    layer.replaceChildren(draw(rects, 'pn-selection-rect'));
-    tints?.replaceChildren(draw(pictures, 'pn-selection-picture'));
+    layer.replaceChildren(drawBoxes(origin, rects, 'pn-selection-rect'));
+    tints?.replaceChildren(drawBoxes(origin, pictures, 'pn-selection-picture'));
   }
 
   const paintQueued = useRef(false);
@@ -457,6 +460,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
         queued = false;
         placeRef.current();
         paintRef.current();
+        paintFindRef.current();
       });
     });
     ro.observe(content);
@@ -503,21 +507,21 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     return () => input.removeEventListener(KEYBOARD_TRACKPAD_EVENT, on);
   }, []);
 
-  // Find in Note's marks, drawn with the CSS Custom Highlight API so the lines' DOM stays as it is. Every render
-  // can replace the lines' text nodes, so the ranges are made again each time, and only for the rows in view
-  // and a screen above and below them; scrolling draws the rest.
+  // Find in Note's marks: boxes in a layer, as the selection, only for the rows in view and a screen above and below
+  // them; scrolling draws the rest. Not the CSS Custom Highlight API: at each frame WebKit looks through the rest of
+  // the note for text that can be selected, once for every mark, which took a second a key in a long note.
   const findMatches = props.findMatches;
   const paintFindRef = useRef<() => void>(() => {});
   paintFindRef.current = () => {
-    const registry = globalThis.CSS?.highlights;
-    if (!registry) return;
+    const content = contentRef.current;
+    const layer = findRef.current;
+    if (!content || !layer) return;
     if (!findMatches || findMatches.matches.length === 0) {
-      registry.delete('pn-find');
-      registry.delete('pn-find-current');
+      if (layer.firstChild) layer.replaceChildren();
       return;
     }
-    const all = new Highlight();
-    const current = new Highlight();
+    const all: DOMRect[] = [];
+    const current: DOMRect[] = [];
     const [firstLine, lastLine] = linesNearView();
     const [near, past] = matchesBetween(
       findMatches.matches,
@@ -533,11 +537,15 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
         if (!el) continue;
         const from = line === a.line ? a.column : 0;
         const to = line === b.line ? b.column : doc.getLineEnd(line) - doc.getLineStart(line);
-        for (const r of textRanges(el, from, to)) (i === findMatches.current ? current : all).add(r);
+        for (const r of textRanges(el, from, to))
+          (i === findMatches.current ? current : all).push(...r.getClientRects());
       }
     }
-    registry.set('pn-find', all);
-    registry.set('pn-find-current', current);
+    // Measured first and drawn together, so the browser lays out once.
+    const origin = content.getBoundingClientRect();
+    const boxes = drawBoxes(origin, all, 'pn-find-mark');
+    boxes.append(drawBoxes(origin, current, 'pn-find-mark pn-find-mark-current'));
+    layer.replaceChildren(boxes);
   };
   useLayoutEffect(() => paintFindRef.current());
   const findFrame = useRef<Cancel | null>(null);
@@ -576,14 +584,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
     const next = lines[lo + 1];
     return [lines[first] ?? 0, Math.min(lastDocLine, next === undefined ? lastDocLine : next - 1)];
   }
-  useLayoutEffect(
-    () => () => {
-      globalThis.CSS?.highlights?.delete('pn-find');
-      globalThis.CSS?.highlights?.delete('pn-find-current');
-      findFrame.current?.();
-    },
-    [],
-  );
+  useLayoutEffect(() => () => findFrame.current?.(), []);
 
   useLayoutEffect(() => {
     if (props.autoFocus) inputRef.current?.focus({ preventScroll: true });
@@ -1281,6 +1282,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
       >
         <div class="pn-content" ref={contentRef} data-placeholder={empty ? props.placeholder : undefined}>
           {rows}
+          <div class="pn-find-layer" ref={findRef} aria-hidden="true" />
           <div class="pn-selection-layer" ref={selectionRef} aria-hidden="true" />
           <div class="pn-picture-tint-layer" ref={pictureTintRef} aria-hidden="true" />
           <div class="pn-caret pn-blink" ref={caretRef} aria-hidden="true" />
@@ -1293,7 +1295,8 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
             aria-label="Markdown editor"
             aria-multiline="true"
             autocapitalize="off"
-            autocorrect="off"
+            // Spelled so that Preact sets the attribute: WebKit's `autocorrect` property is true or false, and "off" is true.
+            autoCorrect="off"
             autocomplete="off"
             spellcheck={false}
             onKeyDown={onKeyDown}

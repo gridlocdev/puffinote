@@ -1135,8 +1135,9 @@ export class ShellModel {
 
   /**
    * Copy or Cut of a selection that shows pictures (PRD §10.1): the clipboard gets the Markdown again, and the
-   * formatted copy with the pictures embedded once they are read. Started inside the copy event, with the
-   * formatted copy still to come, so the browser counts the write as the user's.
+   * formatted copy with the pictures embedded once they are read. The write starts right after the copy event,
+   * with the formatted copy still to come: late enough that the event's own text is on the clipboard (WebKit
+   * refuses a write when the clipboard changes under it), and soon enough to count as the user's.
    */
   copyWithPictures(notePath: string, markdown: string): void {
     const nb = this.notebook.peek();
@@ -1155,15 +1156,17 @@ export class ShellModel {
     // the text, so an app that takes one picture gets it, and where the clipboard holds several items (Safari and
     // iOS) each further picture in an item of its own, so Notes or Mail paste the text and every picture.
     if (refs.length > 0) types['image/png'] = png(refs[0]!);
-    const first = new ClipboardItem(types);
-    const rest = refs.slice(1).map((ref) => new ClipboardItem({ 'image/png': png(ref) }));
-    const write = (items: ClipboardItem[]) => navigator.clipboard.write(items);
-    // A clipboard that takes one item only (Chromium) refuses several: the formatted text still carries them all.
-    const written = rest.length > 0 ? write([first, ...rest]).catch(() => write([first])) : write([first]);
-    written.catch(() => {
-      if (this.notebook.peek() === nb) {
-        nb.notify('error', 'Puffinote couldn’t copy the pictures. The text was copied without them.');
-      }
+    const rest = refs.slice(1).map((ref) => ({ 'image/png': png(ref) }));
+    const write = (...items: Record<string, Blob | Promise<Blob>>[]) =>
+      navigator.clipboard.write(items.map((item) => new ClipboardItem(item)));
+    after(0, () => {
+      // A clipboard that takes one item only (Chromium) refuses several: the formatted text still carries them all.
+      const written = rest.length > 0 ? write(types, ...rest).catch(() => write(types)) : write(types);
+      written.catch(() => {
+        if (this.notebook.peek() === nb) {
+          nb.notify('error', 'Puffinote couldn’t copy the pictures. The text was copied without them.');
+        }
+      });
     });
   }
 

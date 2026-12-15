@@ -25,6 +25,9 @@
 ### Bugs fixed
 
 - In Safari, a button you click in a dialog takes the keyboard, so Esc still closes the dialog, and Tab reaches every button and checkbox. Backspace with nothing to delete no longer goes back a page and out of the app.
+- In Safari and on iPhone and iPad, typing and finding in a very long note no longer takes seconds a key.
+- In Safari and on iPhone and iPad, copying text with pictures puts the pictures on the clipboard, instead of saying it couldn't.
+- The system no longer corrects words as you type them in a note.
 - In Safari with a touch screen, the buttons of the bar over the keyboard work where they did nothing.
 - In the iPhone and iPad app, holding the space bar to move the caret works in a note, instead of selecting text in the sidebar.
 - On a phone, swiping back to the last screen no longer fades it in twice, and ‹ slides the screen in from the left.

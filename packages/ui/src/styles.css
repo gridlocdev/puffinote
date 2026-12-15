@@ -144,6 +144,15 @@
   content-visibility: auto;
   contain-intrinsic-size: auto var(--pn-body-line);
 }
+/* Not in WebKit (the one engine with this property): at each key it asks of every such line whether the selection
+   is in it, counting the lines before it each time, and a note of 20,000 lines took seconds a key. Laying all the
+   lines out costs it less. */
+@supports (hanging-punctuation: first) {
+  .pn-line {
+    content-visibility: visible;
+    contain-intrinsic-size: none;
+  }
+}
 
 .pn-h1,
 .pn-h2,

@@ -1261,14 +1261,24 @@
 }
 
 /* In the accent colour, so a match never looks like the note's own ==highlight==. */
-::highlight(pn-find) {
+.pn-find-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  mix-blend-mode: var(--pn-selection-blend);
+}
+
+.pn-find-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
   background-color: color-mix(in srgb, var(--pn-accent) 22%, transparent);
 }
 
-::highlight(pn-find-current) {
+.pn-find-mark-current {
   background-color: color-mix(in srgb, var(--pn-accent) 45%, transparent);
-  text-decoration: underline 2px var(--pn-accent);
-  text-underline-offset: 3px;
+  border-bottom: 2px solid var(--pn-accent);
 }
 
 .pn-image-view {
