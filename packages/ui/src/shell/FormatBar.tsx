@@ -76,7 +76,10 @@ const STRIP: readonly (readonly Button[])[] = [
   ],
 ];
 
-/** A tap that doesn't take the keyboard from the note. */
+/**
+ * A tap that doesn't take the keyboard from the note. On `mousedown`, which a tap sends last: WebKit sends no click
+ * after a `pointerdown` that was prevented.
+ */
 const keepFocus = (e: Event) => e.preventDefault();
 
 /** The keyboard bar and the Format sheet under the note in front. */
@@ -100,13 +103,7 @@ export function FormatControls({
   return (
     <div class="pn-keyboard-bar" role="toolbar" aria-label="Formatting">
       {BAR.map((b) => (
-        <button
-          key={b.id}
-          aria-label={b.label}
-          onPointerDown={keepFocus}
-          onMouseDown={keepFocus}
-          onClick={() => run(b.id)}
-        >
+        <button key={b.id} aria-label={b.label} onMouseDown={keepFocus} onClick={() => run(b.id)}>
           {b.text ? <span class="pn-keyboard-bar-text">{b.text}</span> : <Icon name={b.icon!} />}
         </button>
       ))}
@@ -186,7 +183,6 @@ function FormatStrip({ model, state }: { readonly model: ShellModel; readonly st
                 aria-label={b.label}
                 title={b.label}
                 aria-pressed={STYLES.some((s) => s.id === b.id) ? pressed(b.id) : undefined}
-                onPointerDown={keepFocus}
                 onMouseDown={keepFocus}
                 onClick={() => run(b.id)}
               >
@@ -203,7 +199,6 @@ function FormatStrip({ model, state }: { readonly model: ShellModel; readonly st
       ) : (
         <button
           aria-label="Hide Keyboard"
-          onPointerDown={keepFocus}
           onMouseDown={keepFocus}
           onClick={() => catalog.run('shell.hideKeyboard')}
         >

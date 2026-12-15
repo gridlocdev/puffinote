@@ -223,11 +223,17 @@ diagram:
 e2e *args: build-web
     pnpm exec playwright test -c e2e/playwright.config.ts --project=web "$@"
 
+# The same scenarios on WebKit, the engine of Safari.
+[group('quality')]
+[positional-arguments]
+e2e-webkit *args: build-web
+    pnpm exec playwright test -c e2e/playwright.config.ts --project=webkit "$@"
+
 # Accept the current screenshots as the new baseline (macOS; look at the diff in .e2e-results first).
 [group('quality')]
 [positional-arguments]
 e2e-update *args: build-web
-    pnpm exec playwright test -c e2e/playwright.config.ts --project=web --update-snapshots "$@"
+    pnpm exec playwright test -c e2e/playwright.config.ts --project=web --project=webkit --update-snapshots "$@"
 
 # Drive the app headlessly for a quick look: just drive cmd:"New Note" type:"hello" key:ControlOrMeta+KeyS shot:after aria
 [group('quality')]

@@ -219,6 +219,8 @@ for (const runSeed of seeds) {
         const reopen = page.getByRole('button', { name: 'Open “E2E”' });
         if (await reopen.isVisible()) {
           log.push('back to the notebook');
+          // A step that ran while the notebook was closing can have opened a dialog over it.
+          if ((await page.getByRole('dialog').count()) > 0) await page.keyboard.press('Escape');
           await reopen.click();
           await waitForApp(page);
         }

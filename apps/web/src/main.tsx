@@ -9,6 +9,7 @@ import {
   followSidebarSwipe,
   followTrackpadSwipe,
   localPrefs,
+  makeControlsTabStops,
   pickImportFiles,
   Shell,
   ShellModel,
@@ -57,6 +58,7 @@ document.documentElement.dataset.host = host.kind;
 // Phones and touch screens (PRD §6.5): the page sizes itself above the on-screen keyboard, a long press opens
 // a context menu, a swipe hides or brings back the sidebar, and Back closes what is open over the note. The
 // desktop app has no Back. Two fingers swiped sideways on a trackpad hide or bring back the sidebar too.
+makeControlsTabStops();
 followKeyboard();
 followLongPress();
 followSidebarSwipe(model);

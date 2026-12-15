@@ -55,7 +55,12 @@ const EXPECTED: readonly { status: number; method: string; url: RegExp }[] = [
  */
 export function watchErrors(page: Page): string[] {
   const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  // A page saves what it has open as it goes. WebKit reports that request, cut short by the next page, in the
+  // words it uses for other sites' files.
+  const cutShort = /\.puffinote%2F(\.gitignore|session\.json) due to access control checks\.$/;
+  page.on('pageerror', (error) => {
+    if (!cutShort.test(error.message)) errors.push(error.message);
+  });
   page.on('console', (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource'))
       errors.push(message.text());
@@ -122,19 +127,54 @@ export async function openSettings(page: Page, tab: 'Preferences' | 'This Notebo
 /** How long a finger rests for a long press, past the app's 500 ms. */
 const HOLD_MS = 700;
 
-/** A finger swiped from one point to another, quickly, as a person flicks: CDP touch events in steps. */
-export async function swipe(
-  page: Page,
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-): Promise<void> {
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+type Finger = (type: 'start' | 'move' | 'end', at: Point) => Promise<unknown>;
+
+/** A finger on the page: Chromium's own touch input, so the page sees the events a phone sends. */
+async function finger(page: Page): Promise<Finger> {
+  if (page.context().browser()?.browserType().name() !== 'chromium') return scriptedFinger(page);
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
-  for (let i = 1; i <= 8; i++) {
-    const point = { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 };
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point] });
-  }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  const types = { start: 'touchStart', move: 'touchMove', end: 'touchEnd' } as const;
+  return (type, at) =>
+    cdp.send('Input.dispatchTouchEvent', { type: types[type], touchPoints: type === 'end' ? [] : [at] });
+}
+
+/**
+ * Playwright can only tap in WebKit, so there a finger is made of the events themselves. As in a browser, every
+ * event of one touch goes to the element the finger landed on.
+ */
+function scriptedFinger(page: Page): Finger {
+  return (type, at) =>
+    page.evaluate(
+      ([type, { x, y }]) => {
+        const held = window as unknown as { fingerOn?: Element | null };
+        if (type === 'start') held.fingerOn = document.elementFromPoint(x, y);
+        const target = held.fingerOn;
+        if (!target) return;
+        const init = { bubbles: true, cancelable: true, clientX: x, clientY: y };
+        const pointer = { start: 'pointerdown', move: 'pointermove', end: 'pointerup' }[type];
+        target.dispatchEvent(
+          new PointerEvent(pointer, { ...init, pointerId: 1, pointerType: 'touch', isPrimary: true }),
+        );
+        const touch = new Event(`touch${type}`, { bubbles: true, cancelable: true });
+        const touches = type === 'end' ? [] : [{ identifier: 1, target, clientX: x, clientY: y }];
+        target.dispatchEvent(Object.assign(touch, { touches }));
+      },
+      [type, at] as const,
+    );
+}
+
+/** A finger swiped from one point to another, quickly, as a person flicks. */
+export async function swipe(page: Page, from: Point, to: Point): Promise<void> {
+  const send = await finger(page);
+  await send('start', from);
+  for (let i = 1; i <= 8; i++)
+    await send('move', { x: from.x + ((to.x - from.x) * i) / 8, y: from.y + ((to.y - from.y) * i) / 8 });
+  await send('end', to);
 }
 
 /** Hold a finger on `target`, then lift it: a long press, on a page with a touch screen. */
@@ -142,8 +182,8 @@ export async function hold(page: Page, target: Locator): Promise<void> {
   const box = await target.boundingBox();
   if (!box) throw new Error('nothing to hold');
   const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  const send = await finger(page);
+  await send('start', point);
   await page.clock.runFor(HOLD_MS);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await send('end', point);
 }

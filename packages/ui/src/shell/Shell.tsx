@@ -25,6 +25,8 @@ const NOTICE_MS = 6000;
 /** Title bar heights, as in shell.css; the desktop window centres its traffic lights in them. */
 const RAIL_TITLE_BAR = 34;
 const LIBRARY_TITLE_BAR = 38;
+/** Where Backspace edits something. */
+const TYPED_IN = 'input:not([type=checkbox], [type=radio]), textarea, [contenteditable="true"]';
 
 /**
  * The notebook window (PRD §5–§9): one of the two layouts around the note in front, and the overlays. The
@@ -42,9 +44,12 @@ export function Shell(props: {
   // Shell keys: the reserved set wins over everything but an open overlay (PRD §8.2).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // A key that belongs to an IME composition is the composition's (PRD §8.2).
-      if (e.defaultPrevented || model.overlay.peek() || isComposingKey(e)) return;
+      if (e.defaultPrevented) return;
       const t = e.target as HTMLElement | null;
+      // WebKit takes Backspace as Back when nothing on the page uses it, which would leave the app.
+      if (e.key === 'Backspace' && !t?.closest?.(TYPED_IN)) e.preventDefault();
+      // A key that belongs to an IME composition is the composition's (PRD §8.2).
+      if (model.overlay.peek() || isComposingKey(e)) return;
       const inText = !!t && (t.matches('input, textarea, select') || t.isContentEditable);
       const command = model.shellCatalog.forEvent(e, inText);
       if (!command) return;

@@ -29,11 +29,21 @@ test.describe('Formatting as you type', () => {
 
   test("a code block's Copy button copies its code, and a selection shows over code backgrounds", async ({
     page,
+    browserName,
   }) => {
     writeData('Codes.md', 'Some `inline` text.\n\n```\nconst a = 1;\nlet b = a + 2;\n```\n\nLast line.\n');
     await openApp(page);
     await openNote(page, 'codes');
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    if (browserName === 'chromium')
+      // Headless Chromium has a clipboard of its own.
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    // WebKit writes to the computer's real one, which a check must leave alone: the page keeps the text.
+    else
+      await page.evaluate(() => {
+        let copied = '';
+        navigator.clipboard.writeText = (text) => Promise.resolve(void (copied = text));
+        navigator.clipboard.readText = () => Promise.resolve(copied);
+      });
     const copy = page.getByRole('button', { name: /^Cop(y|ied)$/ });
     await expect(copy).toHaveAttribute('title', 'Copy the code in this block to the clipboard');
     await copy.click();
@@ -307,68 +317,77 @@ test.describe('Pictures in your notes', () => {
     await expect.poll(() => readData('Pics.md')).toBe('First line\n\n\n\nAfter\n');
   });
 
-  test('copying just a picture puts the picture on the clipboard as an image', async ({ seed, page }) => {
-    seed('basic');
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await openApp(page);
-    await openNote(page, 'packing');
-    const main = page.getByRole('main');
-    await main.getByText('Map of the coast').click();
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Home');
-    await page.keyboard.press('Shift+End');
-    await expect(main.locator('.pn-selection-picture')).toHaveCount(1);
-    await page.keyboard.press('ControlOrMeta+KeyC');
-    const types = () =>
-      page.evaluate(async () => {
-        const [item] = await navigator.clipboard.read().catch(() => []);
-        return item?.types.toSorted().join(' ') ?? '';
-      });
-    await expect.poll(types).toBe('image/png text/html text/plain');
-    // Pasted back into a note, it is the same link, not a second copy of the file.
-    await page.keyboard.press('End');
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('ControlOrMeta+KeyV');
-    await letAutosave(page);
-    await expect
-      .poll(() => readData('Trips/Packing list.md'))
-      .toContain('![A small orange square](square.png)\n![A small orange square](square.png)');
-  });
+  // The next two copy for real. The desktop checks do the same in WebKit, on a clipboard of their own.
+  const copies = { tag: '@own-clipboard' };
+  test(
+    'copying just a picture puts the picture on the clipboard as an image',
+    copies,
+    async ({ seed, page }) => {
+      seed('basic');
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await openApp(page);
+      await openNote(page, 'packing');
+      const main = page.getByRole('main');
+      await main.getByText('Map of the coast').click();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Home');
+      await page.keyboard.press('Shift+End');
+      await expect(main.locator('.pn-selection-picture')).toHaveCount(1);
+      await page.keyboard.press('ControlOrMeta+KeyC');
+      const types = () =>
+        page.evaluate(async () => {
+          const [item] = await navigator.clipboard.read().catch(() => []);
+          return item?.types.toSorted().join(' ') ?? '';
+        });
+      await expect.poll(types).toBe('image/png text/html text/plain');
+      // Pasted back into a note, it is the same link, not a second copy of the file.
+      await page.keyboard.press('End');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('ControlOrMeta+KeyV');
+      await letAutosave(page);
+      await expect
+        .poll(() => readData('Trips/Packing list.md'))
+        .toContain('![A small orange square](square.png)\n![A small orange square](square.png)');
+    },
+  );
 
-  test('copying text with a picture puts the picture itself on the clipboard, with the text', async ({
-    seed,
-    page,
-  }) => {
-    seed('basic');
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await openApp(page);
-    await openNote(page, 'packing');
-    await page.getByRole('main').getByText('Boots').click();
-    await page.keyboard.press('ControlOrMeta+KeyA');
-    await page.keyboard.press('ControlOrMeta+KeyC');
-    const read = () =>
-      page.evaluate(async () => {
-        // Read again while the pictures are still being written: the clipboard changes under the first read.
-        const [item] = await navigator.clipboard.read().catch(() => []);
-        const types = item?.types.toSorted().join(' ') ?? '';
-        if (!item?.types.includes('text/html')) return { html: '', text: '', types };
-        try {
-          const text = item.types.includes('text/plain')
-            ? await (await item.getType('text/plain')).text()
-            : '';
-          return { html: await (await item.getType('text/html')).text(), text, types };
-        } catch {
-          return { html: '', text: '', types };
-        }
-      });
-    let copied = { html: '', text: '', types: '' };
-    await expect.poll(async () => (copied = await read()).html).toContain('<img src="data:image/png;base64,');
-    const { html, text, types } = copied;
-    // The picture as an image too, for apps that paste pictures but not formatted text.
-    expect(types).toBe('image/png text/html text/plain');
-    expect(html).toContain('<li>Boots</li>');
-    expect(html).not.toContain('src="square.png"');
-    expect(text).toContain('![A small orange square](square.png)');
-  });
+  test(
+    'copying text with a picture puts the picture itself on the clipboard, with the text',
+    copies,
+    async ({ seed, page }) => {
+      seed('basic');
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await openApp(page);
+      await openNote(page, 'packing');
+      await page.getByRole('main').getByText('Boots').click();
+      await page.keyboard.press('ControlOrMeta+KeyA');
+      await page.keyboard.press('ControlOrMeta+KeyC');
+      const read = () =>
+        page.evaluate(async () => {
+          // Read again while the pictures are still being written: the clipboard changes under the first read.
+          const [item] = await navigator.clipboard.read().catch(() => []);
+          const types = item?.types.toSorted().join(' ') ?? '';
+          if (!item?.types.includes('text/html')) return { html: '', text: '', types };
+          try {
+            const text = item.types.includes('text/plain')
+              ? await (await item.getType('text/plain')).text()
+              : '';
+            return { html: await (await item.getType('text/html')).text(), text, types };
+          } catch {
+            return { html: '', text: '', types };
+          }
+        });
+      let copied = { html: '', text: '', types: '' };
+      await expect
+        .poll(async () => (copied = await read()).html)
+        .toContain('<img src="data:image/png;base64,');
+      const { html, text, types } = copied;
+      // The picture as an image too, for apps that paste pictures but not formatted text.
+      expect(types).toBe('image/png text/html text/plain');
+      expect(html).toContain('<li>Boots</li>');
+      expect(html).not.toContain('src="square.png"');
+      expect(text).toContain('![A small orange square](square.png)');
+    },
+  );
 });

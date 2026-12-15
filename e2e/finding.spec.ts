@@ -31,6 +31,16 @@ test.describe('Finding things', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Backspace with nothing to delete stays in the app', async ({ page }) => {
+    const home = page.url();
+    await openNote(page, 'welcome');
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press('Backspace');
+    await page.waitForTimeout(200);
+    expect(page.url()).toBe(home);
+    await expect(page.getByRole('tab', { name: /Welcome/, selected: true })).toBeVisible();
+  });
+
   test('the command menu runs a command', async ({ page }) => {
     await openNote(page, 'welcome');
     await runCommand(page, 'View Raw Text');

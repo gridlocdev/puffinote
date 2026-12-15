@@ -169,7 +169,9 @@ test.describe('On an iPad', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   });
 
-  test('the layout keeps clear of the status bar and the home indicator', async ({ page }) => {
+  // Only Chromium can be given a status bar to keep clear of.
+  const insets = { tag: '@safe-area' };
+  test('the layout keeps clear of the status bar and the home indicator', insets, async ({ page }) => {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 24, bottom: 20 } });
     const rail = page.getByRole('navigation', { name: 'Panels' });

@@ -24,6 +24,8 @@
 
 ### Bugs fixed
 
+- In Safari, a button you click in a dialog takes the keyboard, so Esc still closes the dialog, and Tab reaches every button and checkbox. Backspace with nothing to delete no longer goes back a page and out of the app.
+- In Safari with a touch screen, the buttons of the bar over the keyboard work where they did nothing.
 - In the iPhone and iPad app, holding the space bar to move the caret works in a note, instead of selecting text in the sidebar.
 - On a phone, swiping back to the last screen no longer fades it in twice, and ‹ slides the screen in from the left.
 - The iPhone and iPad app shows the puffin icon and launch screen instead of blank placeholders.

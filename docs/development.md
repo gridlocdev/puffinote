@@ -35,6 +35,7 @@ just fmt-check        # check the formatting
 just check-arch       # the architecture rules alone (part of just check)
 just fuzz 5000        # the random-operation tests for 5000 seeds instead of 20
 just e2e              # browser scenarios, screenshots and random use against the NAS server; -g "name" narrows
+just e2e-webkit       # the same scenarios on WebKit, the engine of Safari
 just e2e-update       # accept the current screenshots as the new baseline
 just e2e-desktop      # the desktop app, headless, on a throwaway profile
 just soak             # long random runs on new seeds: 1000 per random-operation test, 25 of random use
