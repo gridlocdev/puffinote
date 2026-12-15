@@ -130,6 +130,11 @@ fn load(main_thread: MainThreadMarker, html: &str) {
         let settings = WKWebViewConfiguration::new(main_thread);
         settings.setWebsiteDataStore(&WKWebsiteDataStore::nonPersistentDataStore(main_thread));
         settings.defaultWebpagePreferences().setAllowsContentJavaScript(false);
+        let preferences = settings.preferences();
+        // From macOS 13.3. Code blocks and highlights are told apart by their background.
+        if preferences.respondsToSelector(sel!(setShouldPrintBackgrounds:)) {
+            preferences.setShouldPrintBackgrounds(true);
+        }
         let view = WKWebView::initWithFrame_configuration(WKWebView::alloc(main_thread), frame, &settings);
         let window = NSWindow::initWithContentRect_styleMask_backing_defer(
             NSWindow::alloc(main_thread),
