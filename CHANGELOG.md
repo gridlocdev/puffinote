@@ -31,6 +31,7 @@
 - In Safari and on iPhone and iPad, copying text with pictures puts the pictures on the clipboard, instead of saying it couldn't.
 - The system no longer corrects words as you type them in a note.
 - Videos in a note play in the desktop app.
+- The desktop app no longer takes a recent notebook for deleted, and opens an older one, when the system won't let it look at the folder yet.
 - In Safari with a touch screen, the buttons of the bar over the keyboard work where they did nothing.
 - In the iPhone and iPad app, holding the space bar to move the caret works in a note, instead of selecting text in the sidebar.
 - On a phone, swiping back to the last screen no longer fades it in twice, and ‹ slides the screen in from the left.

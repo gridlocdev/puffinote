@@ -77,12 +77,12 @@ fn pick_folder(window: WebviewWindow, desktop: State<Desktop>) -> Option<PathBuf
     Some(folder)
 }
 
-/// Is a folder opened before clearly deleted? Not when its parent is gone too: the drive or share isn't there.
+/// Is a folder opened before clearly deleted?
 #[tauri::command(async)]
 fn folder_gone(desktop: State<Desktop>, path: &str) -> bool {
     // Only folders opened before: the page learns nothing about other paths.
     let Some(folder) = absolute(path).filter(|p| desktop.grants.is_root(p)) else { return false };
-    folder.parent().is_some_and(Path::is_dir) && std::fs::metadata(&folder).is_err()
+    files::is_gone(&folder)
 }
 
 /// Listing a notebook's own folder is how one opens. A folder that isn't granted yet (a recent one, with the app's own

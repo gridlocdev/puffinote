@@ -489,6 +489,13 @@ impl Asked {
     }
 }
 
+/// Is `folder` clearly deleted? Not when its parent is gone too (the drive or share isn't there), nor when the system
+/// won't say, as on a Mac that hasn't let this app into the folder yet.
+pub fn is_gone(folder: &Path) -> bool {
+    folder.parent().is_some_and(Path::is_dir)
+        && fs::metadata(folder).is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+}
+
 /// A JSON file of the app's own; None when it isn't there or can't be read.
 pub fn read_json(file: &Path) -> Option<serde_json::Value> {
     serde_json::from_slice(&fs::read(file).ok()?).ok()
@@ -507,6 +514,32 @@ mod tests {
     use crate::testing::temp_dir;
     use std::sync::mpsc::channel;
     use std::time::Duration;
+
+    #[test]
+    fn only_a_folder_missing_from_its_parent_is_gone() {
+        let temp = temp_dir();
+        let notes = temp.path().join("Drive/Notes");
+        assert!(!is_gone(&notes), "its drive isn't there");
+        fs::create_dir_all(&notes).unwrap();
+        assert!(!is_gone(&notes));
+        fs::remove_dir(&notes).unwrap();
+        assert!(is_gone(&notes));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_the_app_may_not_look_at_is_not_gone() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = temp_dir();
+        let drive = temp.path().join("Drive");
+        fs::create_dir_all(drive.join("Notes")).unwrap();
+        let allow = |mode| fs::set_permissions(&drive, fs::Permissions::from_mode(mode)).unwrap();
+        allow(0o000);
+        let (refused, gone) = (fs::metadata(drive.join("Notes")).is_err(), is_gone(&drive.join("Notes")));
+        allow(0o755);
+        // Root may look at everything.
+        assert!(!gone, "refused: {refused}");
+    }
 
     const NEW: Expected<'_> = Expected { version: None, force: false, create: true };
 
