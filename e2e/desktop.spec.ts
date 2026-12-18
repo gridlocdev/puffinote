@@ -590,6 +590,50 @@ test.describe('Desktop, browser and NAS', () => {
     expect(await page.count('.pn-error')).toBe(0);
   });
 
+  test('an exported PDF has an outline of the note’s headings, each going to its own page', async ({
+    box,
+  }) => {
+    const notebook = notebookIn(box);
+    const filler = Array.from(
+      { length: 30 },
+      (_, i) =>
+        `Paragraph ${i + 1} is here to fill the first page with words that wrap onto a second line of text.`,
+    );
+    writeFileSync(
+      path.join(notebook, 'Outline.md'),
+      [
+        '# Trip plan',
+        'The Packing list comes later, on the next page.',
+        ...filler,
+        '## Packing list',
+        '### Shoes & *socks*',
+        '## Getting `there`',
+        '# Notes',
+        'The end.',
+      ].join('\n\n'),
+    );
+    const app = box.start(notebook);
+    const page = app.page();
+    await ready(page);
+    await openNote(page, 'Outline');
+    const pdf = box.at('Outline.pdf');
+    await app.answer(pdf);
+    await app.clickMenu('shell.exportPdf');
+    await expect.poll(() => existsSync(pdf), { timeout: 20_000 }).toBe(true);
+    const read = spawnSync('xcrun', ['swift', path.join(import.meta.dirname, 'pdfOutline.swift'), pdf], {
+      encoding: 'utf8',
+    });
+    expect(read.stderr).toBe('');
+    expect(JSON.parse(read.stdout)).toEqual([
+      { title: 'Trip plan', depth: 1, page: 1 },
+      // Not the same words in the paragraph under “Trip plan”.
+      { title: 'Packing list', depth: 2, page: 2 },
+      { title: 'Shoes & socks', depth: 3, page: 2 },
+      { title: 'Getting there', depth: 2, page: 2 },
+      { title: 'Notes', depth: 1, page: 2 },
+    ]);
+  });
+
   test('Check for Updates… says what it found, and the daily check keeps quiet about a skipped version', async ({
     box,
   }) => {

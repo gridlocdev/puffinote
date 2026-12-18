@@ -1,5 +1,7 @@
 //! Export as PDF (PRD §10.5): a note's standalone HTML, laid out for print in a web view that is never shown, with scripts
-//! off and nothing loaded from outside the document.
+//! off and nothing loaded from outside the document. The PDF gets an outline of the note's headings (`outline.rs`).
+
+mod outline;
 
 use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
@@ -70,7 +72,8 @@ define_class!(
     }
 );
 
-/// Lays `html` out on paper and returns the PDF. Never on the main thread.
+/// Lays `html` out on paper and returns the PDF, with an outline of its headings when it can have one. Never on the main
+/// thread.
 pub fn from_html(app: &AppHandle, html: &str) -> Result<Vec<u8>, String> {
     static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _turn = crate::lock(&ONE_AT_A_TIME);
@@ -79,7 +82,8 @@ pub fn from_html(app: &AppHandle, html: &str) -> Result<Vec<u8>, String> {
     let made = print(app, html, &file).and_then(|()| std::fs::read(&file).map_err(|e| e.to_string()));
     let _ = std::fs::remove_file(&file);
     let _ = app.run_on_main_thread(|| drop(NOW.take()));
-    made
+    let pdf = made?;
+    Ok(outline::add(&pdf, &outline::headings(html)).unwrap_or(pdf))
 }
 
 /// Does `act` on the main thread and waits for what it returns.
@@ -131,10 +135,8 @@ fn load(main_thread: MainThreadMarker, html: &str) {
         settings.setWebsiteDataStore(&WKWebsiteDataStore::nonPersistentDataStore(main_thread));
         settings.defaultWebpagePreferences().setAllowsContentJavaScript(false);
         let preferences = settings.preferences();
-        // From macOS 13.3. Code blocks and highlights are told apart by their background.
-        if preferences.respondsToSelector(sel!(setShouldPrintBackgrounds:)) {
-            preferences.setShouldPrintBackgrounds(true);
-        }
+        // Code blocks and highlights are told apart by their background.
+        preferences.setShouldPrintBackgrounds(true);
         let view = WKWebView::initWithFrame_configuration(WKWebView::alloc(main_thread), frame, &settings);
         let window = NSWindow::initWithContentRect_styleMask_backing_defer(
             NSWindow::alloc(main_thread),
