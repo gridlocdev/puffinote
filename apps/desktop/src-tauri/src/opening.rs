@@ -39,7 +39,8 @@ pub fn start(app: &AppHandle, args: &[OsString]) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Opened in Finder, dropped on the Dock icon, or Puffinote as the default app.
+/// Opened in Finder, dropped on the Dock icon, or Puffinote as the default app. Elsewhere only the checks ask.
+#[cfg(any(target_os = "macos", debug_assertions))]
 pub fn open_from_system(app: &AppHandle, paths: Vec<PathBuf>) {
     if app.try_state::<Desktop>().is_none() {
         lock(&app.state::<Waiting>().early).extend(paths);

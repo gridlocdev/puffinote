@@ -11,6 +11,22 @@ import {
   type WriteOptions,
 } from '../src/platform/notebookStore.ts';
 
+/** An answer taken now and handed on later, ready or failed. */
+interface Outcome<T> {
+  give(resolve: (value: T) => void, reject: (reason: unknown) => void): void;
+}
+
+/**
+ * Takes a promise's answer at once, so a failure held back (a missing file) is never an unhandled rejection,
+ * whether the test hands it on later or never: the notebook's search warm-up can read while reads are held.
+ */
+function settled<T>(promise: Promise<T>): Promise<Outcome<T>> {
+  return promise.then(
+    (value) => ({ give: (resolve) => resolve(value) }),
+    (reason: unknown) => ({ give: (_resolve, reject) => reject(reason) }),
+  );
+}
+
 /** A MemoryStore that can hold writes and reads back, to force the order async work lands in. */
 class GatedStore extends MemoryStore {
   holdWrites = false;
@@ -30,15 +46,19 @@ class GatedStore extends MemoryStore {
   override list(dir: string): Promise<Entry[]> {
     if (!this.holdLists) return super.list(dir);
     // The listing sees the disk as it is now; only its answer is held back.
-    const now = super.list(dir);
-    return new Promise((resolve, reject) => this.lists.push(() => void now.then(resolve, reject)));
+    const now = settled(super.list(dir));
+    return new Promise((resolve, reject) =>
+      this.lists.push(() => void now.then((o) => o.give(resolve, reject))),
+    );
   }
 
   override read(path: string): Promise<FileData> {
     if (!this.holdReads) return super.read(path);
     // The read sees the disk as it is now; only its answer is held back.
-    const now = super.read(path);
-    return new Promise((resolve, reject) => this.reads.push(() => void now.then(resolve, reject)));
+    const now = settled(super.read(path));
+    return new Promise((resolve, reject) =>
+      this.reads.push(() => void now.then((o) => o.give(resolve, reject))),
+    );
   }
 }
 

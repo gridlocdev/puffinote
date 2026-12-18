@@ -484,6 +484,7 @@ impl Asked {
         asked
     }
 
+    #[cfg(any(target_os = "macos", debug_assertions, test))]
     pub fn is_empty(&self) -> bool {
         self.folders.is_empty() && self.files.is_empty()
     }

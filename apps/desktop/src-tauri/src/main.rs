@@ -139,14 +139,20 @@ pub fn add_recent(app: &AppHandle, path: &Path) {
         desktop.dialogs.note(|log| log.recent.push(path.to_path_buf()));
         return;
     }
-    #[cfg(target_os = "macos")]
-    mac::add_recent(app, path);
-    #[cfg(windows)]
-    add_recent_on_windows(path);
+    add_to_system_recents(app, path);
 }
 
+#[cfg(target_os = "macos")]
+fn add_to_system_recents(app: &AppHandle, path: &Path) {
+    mac::add_recent(app, path);
+}
+
+/// Linux has no system list of recent documents that the app adds to.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn add_to_system_recents(_app: &AppHandle, _path: &Path) {}
+
 #[cfg(windows)]
-fn add_recent_on_windows(path: &Path) {
+fn add_to_system_recents(_app: &AppHandle, path: &Path) {
     use std::os::windows::ffi::OsStrExt;
     /// The path is UTF-16.
     const SHARD_PATHW: u32 = 3;
