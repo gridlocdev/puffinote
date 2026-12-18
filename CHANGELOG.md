@@ -9,7 +9,7 @@
 - **Formatting on a phone.** A bar over the keyboard adds a checklist, a table or a picture from your photos or camera, and ✓ puts the keyboard away. In the iPhone app it replaces the system's ^ ∨ ✓ bar instead of stacking over it. **Aa** swaps the keyboard for the Format sheet: Title, Heading, Subheading and Body, bold, italic, strikethrough, highlight, lists, indents and quotes. When the keyboard leaves little room, as on an iPad mini on its side, the bar becomes one scrolling row of every format button and the tabs step aside while you type, so the note stays in view.
 - **iPad.** Upright, a note you pick takes the whole width and the sidebar tucks away until you swipe in from the left edge or tap the sidebar button; on its side, the sidebar and the note sit side by side. Swipe left across the sidebar or the note to hide the sidebar, and right across the note or in from the left edge to bring it back. A **⋯** button opens the command menu without a keyboard, and the Library layout's path bar has the note's actions.
 - **Insert Table, Insert Picture…, Indent and Outdent** are in the command menu everywhere.
-- **A smaller desktop app.** It now uses the web view that comes with your system instead of a browser of its own, so it takes a fraction of the space and less memory. Your recent notebooks, settings and unsaved text carry over the first time you open it. On Linux it needs WebKitGTK 4.1 and on Windows WebView2, which Windows 11 has.
+- **A smaller desktop app.** It now uses the web view that comes with your system instead of a browser of its own, so it takes a fraction of the space and less memory. Your recent notebooks, settings and unsaved text carry over the first time you open it. On a Mac it needs macOS 15.4 or later. On Linux it needs WebKitGTK 4.1 and on Windows WebView2, which Windows 11 has.
 - **Close Notebook** in the notebook menu and the command menu goes back to the welcome screen, and Puffinote starts there next time until you open a notebook.
 
 ### Improvements
@@ -31,8 +31,8 @@
 - In Safari and on iPhone and iPad, copying text with pictures puts the pictures on the clipboard, instead of saying it couldn't.
 - The system no longer corrects words as you type them in a note.
 - Videos in a note play in the desktop app.
-- The desktop app no longer takes a recent notebook for deleted, and opens an older one, when the system won't let it look at the folder yet.
-- In Safari with a touch screen, the buttons of the bar over the keyboard work where they did nothing.
+- When the system hadn't yet let the desktop app look at a recent notebook's folder, the app could take the notebook for deleted and open an older one instead.
+- In Safari on a touch screen, the buttons of the bar over the keyboard work. Before, they did nothing.
 - In the iPhone and iPad app, holding the space bar to move the caret works in a note, instead of selecting text in the sidebar.
 - On a phone, swiping back to the last screen no longer fades it in twice, and ‹ slides the screen in from the left.
 - The iPhone and iPad app shows the puffin icon and launch screen instead of blank placeholders.
