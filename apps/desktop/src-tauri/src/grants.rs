@@ -194,8 +194,7 @@ mod tests {
         let home = temp.path().join("single");
         fs::create_dir_all(home.join("pics")).unwrap();
         fs::write(home.join("Note.md"), "").unwrap();
-        #[cfg(unix)]
-        std::os::unix::fs::symlink(temp.path(), home.join("out")).unwrap();
+        crate::testing::link_folder(temp.path(), &home.join("out"));
         let access = SingleFile::new(&home.join("Note.md"));
         assert!(access.writes(&home.join("Note.md")) && !access.writes(&home.join("Other.md")));
         assert!(access.reads(&home.join("pics/a.png")));

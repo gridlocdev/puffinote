@@ -25,3 +25,21 @@ pub fn temp_dir() -> TempDir {
     std::fs::create_dir_all(&folder).unwrap();
     TempDir(dunce::canonicalize(folder).unwrap())
 }
+
+/// A link at `at` to the folder `to`. On Windows it is a junction, which needs no special rights, so the same tests run there.
+pub fn link_folder(to: &Path, at: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(to, at).unwrap();
+    #[cfg(windows)]
+    {
+        let made = std::process::Command::new("cmd")
+            .arg("/C")
+            .arg("mklink")
+            .arg("/J")
+            .arg(at)
+            .arg(to)
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "mklink /J: {}", String::from_utf8_lossy(&made.stderr));
+    }
+}

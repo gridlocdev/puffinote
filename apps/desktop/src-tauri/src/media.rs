@@ -131,6 +131,19 @@ fn answer(file: &Path, range: Option<&str>) -> Result<Response<Vec<u8>>, Box<dyn
 mod tests {
     use super::*;
     use crate::testing::temp_dir;
+    use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
+
+    /// What JavaScript's `encodeURIComponent` encodes.
+    const URI_COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
+        .remove(b'-')
+        .remove(b'_')
+        .remove(b'.')
+        .remove(b'!')
+        .remove(b'~')
+        .remove(b'*')
+        .remove(b'\'')
+        .remove(b'(')
+        .remove(b')');
 
     #[test]
     fn reads_the_ranges_a_video_asks_for() {
@@ -159,11 +172,15 @@ mod tests {
         std::fs::create_dir(&notebook).unwrap();
         std::fs::write(notebook.join("a b.mp4"), "0123456789").unwrap();
         std::fs::write(temp.path().join("secret.mp4"), "no").unwrap();
+        // The address as the bridge's `fileUrl` writes it: `base()`, then each part of the path encoded, with `/` between.
+        let url_of = |file: &Path| {
+            let path = file.to_string_lossy().replace('\\', "/");
+            let parts = path.trim_start_matches('/').split('/');
+            let encode = |part| percent_encoding::utf8_percent_encode(part, URI_COMPONENT).to_string();
+            format!("{}{}", base(), parts.map(encode).collect::<Vec<_>>().join("/"))
+        };
         let get = |file: &Path, range: Option<&str>| {
-            let path = file.to_string_lossy();
-            let encoded = percent_encoding::utf8_percent_encode(&path, percent_encoding::NON_ALPHANUMERIC);
-            let encoded = encoded.to_string().replace("%2F", "/");
-            let mut request = Request::builder().uri(format!("pnfile://local{encoded}"));
+            let mut request = Request::builder().uri(url_of(file));
             if let Some(range) = range {
                 request = request.header("Range", range);
             }
