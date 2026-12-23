@@ -72,7 +72,7 @@ export interface PuffinoteNative {
   openExternal?(path: string): Promise<void>;
   /**
    * Ask where to save a PDF (suggesting `name`), lay `html` out for print and write it there. False when the
-   * user cancels. Absent where Puffinote can't print (iOS).
+   * user cancels. Absent where the page opens the print dialog instead (Windows, Linux) or can't print (iOS).
    */
   savePdf?(html: string, name: string): Promise<boolean>;
   /** A URL the renderer can load the file from (a custom protocol in the desktop app). */

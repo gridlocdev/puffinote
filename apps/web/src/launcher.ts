@@ -369,9 +369,9 @@ export class Launcher {
     else await printHtml(html);
   }
 
-  /** Whether this page can print or save a PDF: not in the iOS app, whose bridge has no `savePdf`. */
+  /** Whether this page can print or save a PDF: everywhere but in the iOS app, whose web view has no print dialog. */
   private get canPrint(): boolean {
-    return !this.native || !!this.native.savePdf;
+    return this.native?.platform !== 'ios';
   }
 
   /**

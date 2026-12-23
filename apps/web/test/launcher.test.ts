@@ -183,3 +183,18 @@ describe('Launcher.requestFolder', () => {
     expect(open).toHaveBeenCalledWith({ kind: 'native', path: '/asked/Notes', name: 'Notes' });
   });
 });
+
+describe('Export as PDF', () => {
+  it('is on everywhere but the iOS app, also where the desktop app opens the print dialog', () => {
+    const canPrint = (native: Partial<PuffinoteNative> | null) => {
+      const host = { kind: 'native' as const, native: native as PuffinoteNative | null, nas: null };
+      const l = new Launcher({} as ShellModel, {} as PrefsStorage, host);
+      return (l as unknown as { canPrint: boolean }).canPrint;
+    };
+    expect(canPrint(null), 'a browser').toBe(true);
+    expect(canPrint({ platform: 'darwin', savePdf: async () => true })).toBe(true);
+    expect(canPrint({ platform: 'win32' })).toBe(true);
+    expect(canPrint({ platform: 'linux' })).toBe(true);
+    expect(canPrint({ platform: 'ios' })).toBe(false);
+  });
+});
