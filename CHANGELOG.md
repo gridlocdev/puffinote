@@ -1,46 +1,47 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
+
+### Before you update
+
+- **The Mac app now needs macOS 15.4 or later.** Version 1.1.0 ran on macOS 13 and later. If your Mac has an older macOS, stay on [1.1.0](https://github.com/gridlocdev/puffinote/releases/tag/v1.1.0), and choose **Skip This Version** when it tells you about 2.0.0.
+- **On Windows, uninstall the old version before you install this one.** The new installer doesn't replace it, so you would end up with two copies of Puffinote. Uninstalling the old one keeps your settings and files.
+- **Windows and Linux use the system's web view.** On Windows that is WebView2, which Windows 11 has and the installer downloads if it's missing. On Linux it is WebKitGTK 4.1, and the AppImage needs a system at least as new as Ubuntu 22.04.
+- **On Windows and Linux, Export as PDF… opens the print dialog.** Choose **Save as PDF** or **Print to File** there. On a Mac it still writes the file directly.
+- **If you build the desktop app yourself, you now need Rust** and [what Tauri needs on your system](https://github.com/gridlocdev/puffinote/blob/v2.0.0/docs/development.md#getting-set-up).
 
 ### What's new
 
-- **Puffinote for iPhone and iPad.** Open any folder from the Files picker, on your iPhone, in iCloud Drive or another provider, and Puffinote keeps it in Recent Notebooks. Saves are atomic and conflicts are caught as on the desktop.
-- **Phones.** Puffinote works like Notes on iPhone: Folders, then a folder's notes, then the note, one screen at a time, with **‹** and the edge swipe going back. The note list's filter box finds notes by name or text. The **⋯** button at the top of a note holds its actions: Find in Note, the view, Rename, Move and Delete, and Outline lists its headings. Hold a finger on a note, folder or picture for its menu, and Back closes menus and dialogs.
-- **Formatting on a phone.** A bar over the keyboard adds a checklist, a table or a picture from your photos or camera, and ✓ puts the keyboard away. In the iPhone app it replaces the system's ^ ∨ ✓ bar instead of stacking over it. **Aa** swaps the keyboard for the Format sheet: Title, Heading, Subheading and Body, bold, italic, strikethrough, highlight, lists, indents and quotes. When the keyboard leaves little room, as on an iPad mini on its side, the bar becomes one scrolling row of every format button and the tabs step aside while you type, so the note stays in view.
-- **iPad.** Upright, a note you pick takes the whole width and the sidebar tucks away until you swipe in from the left edge or tap the sidebar button; on its side, the sidebar and the note sit side by side. Swipe left across the sidebar or the note to hide the sidebar, and right across the note or in from the left edge to bring it back. A **⋯** button opens the command menu without a keyboard, and the Library layout's path bar has the note's actions.
-- **Insert Table, Insert Picture…, Indent and Outdent** are in the command menu everywhere.
-- **A smaller desktop app.** It now uses the web view that comes with your system instead of a browser of its own, so it takes a fraction of the space and less memory. Your recent notebooks, settings and unsaved text carry over the first time you open it. On a Mac it needs macOS 15.4 or later. On Linux it needs WebKitGTK 4.1 and on Windows WebView2, which Windows 11 has.
+- **Puffinote for iPhone and iPad.** Open any folder from the Files picker, on your iPhone, in iCloud Drive or another provider, and Puffinote keeps it in Recent Notebooks. As on the desktop, it warns you before saving over a note that changed somewhere else. You build the app from source with Xcode on a Mac, and `just install-ios` puts it on every iPhone and iPad paired with that Mac ([how to build it](https://github.com/gridlocdev/puffinote/blob/v2.0.0/docs/development.md#the-ios-app)). It has no **Export as PDF…**.
+- **A new layout for phones**, in the browser and in the iPhone app. Puffinote works like Notes on iPhone: Folders, then a folder's notes, then the note, one screen at a time, with **‹** and the edge swipe going back. The note list's filter box finds notes by name or text, and the keyboard stays down until you tap in the note. Buttons are bigger, and the status bar shows only notices.
+- **Note actions with a finger.** The **⋯** button at the top of a note holds Find in Note, the view, Rename, Move and Delete, and **Outline** lists its headings. Hold a finger on a note, folder or picture for its menu. Back closes menus and dialogs.
+- **Formatting on a touch screen.** A bar over the keyboard adds a checklist, a table or a picture from your photos or camera, and **✓** puts the keyboard away. **Aa** swaps the keyboard for the Format sheet: Title, Heading, Subheading and Body, bold, italic, strikethrough, highlight, lists, indents and quotes. On an iPad mini on its side, where the keyboard leaves little room, the bar becomes one scrolling row of every format button.
+- **Move the caret with the space bar.** In the iPhone and iPad app, hold the space bar and slide to move the caret through the note.
+- **A layout for iPads.** Upright, a note you pick takes the whole width and the sidebar tucks away until you swipe in from the left edge or tap the sidebar button. On its side, the sidebar and the note sit side by side. Swipe left across the sidebar or the note to hide the sidebar, and right across the note to bring it back. A **⋯** button opens the command menu without a keyboard.
+- **A smaller desktop app.** It now uses the web view that comes with your system instead of a browser of its own, so it takes a fraction of the space and less memory. Your recent notebooks, settings and unsaved text carry over the first time you open it.
 - **Close Notebook** in the notebook menu and the command menu goes back to the welcome screen, and Puffinote starts there next time until you open a notebook.
+- **Swipe the sidebar away on a Mac.** Swipe two fingers left on the trackpad to hide the sidebar, and right to bring it back.
+- **Insert Table, Insert Picture…, Indent and Outdent** are in the command menu everywhere.
 
 ### Improvements
 
-- If the page of a desktop window stops working, Puffinote offers to load it again, and text you hadn't saved comes back from its recovery copy.
-- **Rich view is full rich text.** The Markdown markers, `#`, bullets, link addresses, table pipes and code fences no longer show when the caret reaches them; Formatted view still shows them all. Tables are a grid of cells edited in place, clicking or tapping a link offers Open Link, Edit Link… and Remove Link, and Insert Link asks for the text and address. Backspace and Delete act on the text you see.
-- Copying text with pictures puts the pictures on the clipboard as pictures too, so apps that don't take formatted text still get them along with the text.
-- Swipe two fingers left on a trackpad to hide the sidebar, and right to bring it back.
-- On an iPad, Aa, Checklist, Table, Picture and ✓ sit in iOS's own bar over the keys, so a split keyboard no longer covers them: they show above each half.
-- On an iPhone, the buttons are bigger and easier to hit: the header icons, the filter box and the checkboxes in a note, and New Folder and Settings now say what they are.
-- On a phone, opening a note leaves the keyboard down until you tap in the note, and the welcome screen's Open button is centred and full width.
-- Larger text on phones and tablets: notes are 18 px with narrower margins, and lists, headers and menus 16 px.
-- On a phone the status bar shows only notices, so the note gets the room. Targets are 44 px, fields don't make iOS zoom, and a tap leaves no hover style behind.
+- **Rich view is full rich text.** The Markdown markers, `#`, link addresses, table pipes and code fences no longer show when the caret reaches the text they format, and Backspace and Delete act on the text you see. **Formatted** view still shows them all. A code block's fence shows only while the caret is on its line, so you can change the language.
+- **Edit tables in place.** In Rich view a table is a grid of cells you type in.
+- **Links have a menu.** In Rich view, clicking or tapping a link offers **Open Link**, **Edit Link…** and **Remove Link**, and **Insert Link** asks for the text and the address.
+- **Larger text on phones and tablets.** Notes use bigger text with narrower margins, and lists, headers and menus are bigger too.
+- **Copied pictures reach more apps.** Copying text with pictures also puts a picture on the clipboard by itself, for apps that don't take formatted text. In Safari and on iPhone and iPad, every picture in the selection goes along this way. A browser that takes only one, such as Chrome, gets the first.
 
 ### Bugs fixed
 
-- In Safari, a button you click in a dialog takes the keyboard, so Esc still closes the dialog, and Tab reaches every button and checkbox. Backspace with nothing to delete no longer goes back a page and out of the app.
-- In Safari and on iPhone and iPad, typing and finding in a very long note no longer takes seconds a key.
-- In Safari and on iPhone and iPad, copying text with pictures puts the pictures on the clipboard, instead of saying it couldn't.
-- The system no longer corrects words as you type them in a note.
+- **Next Tab** and **Previous Tab** put the keyboard in the note they show, so you can type straight away.
 - Videos in a note play in the desktop app.
-- When the system hadn't yet let the desktop app look at a recent notebook's folder, the app could take the notebook for deleted and open an older one instead.
-- In Safari on a touch screen, the buttons of the bar over the keyboard work. Before, they did nothing.
-- In the iPhone and iPad app, holding the space bar to move the caret works in a note, instead of selecting text in the sidebar.
-- On a phone, swiping back to the last screen no longer fades it in twice, and ‹ slides the screen in from the left.
-- The iPhone and iPad app shows the puffin icon and launch screen instead of blank placeholders.
-- Typing fast on an iPhone no longer drops letters.
-- On an iPad the app no longer runs under the status bar and the home indicator.
-- A menu opened near the right edge of a touch screen stays on screen, and turning an iPad closes an open menu instead of leaving it at its old spot.
-- On an iPad, dragging a tab to a new place, or the caret or the ends of a selection, no longer hides or shows the sidebar.
-- On a phone or an iPad, the line you tapped stays in view when the keyboard rises, instead of hiding under it until you type.
+- When the system hadn't yet let the desktop app look at a recent notebook's folder, the app no longer takes the notebook for deleted and opens an older one instead.
+- In Safari, a button you click in a dialog takes the keyboard, so Esc still closes the dialog, and Tab reaches every button and checkbox.
+- In Safari, Backspace with nothing to delete no longer goes back a page and out of the app.
+- In Safari, typing and finding in a very long note no longer takes seconds a key.
+- In Safari, copying text with pictures puts the pictures on the clipboard, instead of saying it couldn't.
+- In Safari, the system no longer corrects words as you type them in a note.
+- In Safari on an iPhone, typing fast no longer drops letters.
 
 ## 1.1.0
 
